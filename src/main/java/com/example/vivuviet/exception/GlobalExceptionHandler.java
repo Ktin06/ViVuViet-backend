@@ -1,0 +1,90 @@
+package com.example.vivuviet.exception;
+
+import com.example.vivuviet.dto.response.BaseResponse;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.stream.Collectors;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ApplicationException.class)
+    public ResponseEntity<BaseResponse<Void>> handleApplicationException(ApplicationException ex) {
+        return ResponseEntity.status(ex.getHttpStatus())
+                .body(BaseResponse.error(ex.getApplicationCode(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<BaseResponse<Void>> handleResponseStatusException(ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        ApplicationCode code = (status == HttpStatus.BAD_REQUEST)
+                ? ApplicationCode.INPUT_INVALID
+                : (status == HttpStatus.UNAUTHORIZED ? ApplicationCode.INVALID_TOKEN : ApplicationCode.UNKNOWN_ERROR);
+        String msg = ex.getReason() != null ? ex.getReason() : ex.getMessage();
+        return ResponseEntity.status(ex.getStatusCode()).body(BaseResponse.error(code, msg));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<BaseResponse<Void>> handleValidation(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .collect(Collectors.joining("; "));
+        if (message.isBlank()) {
+            message = ApplicationCode.INPUT_INVALID.getDefaultMessage();
+        }
+        return ResponseEntity.badRequest().body(BaseResponse.error(ApplicationCode.INPUT_INVALID, message));
+    }
+
+    @ExceptionHandler({
+            ConstraintViolationException.class,
+            MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class,
+            HttpMessageNotReadableException.class
+    })
+    public ResponseEntity<BaseResponse<Void>> handleBadInput(Exception ex) {
+        return ResponseEntity.badRequest()
+                .body(BaseResponse.error(ApplicationCode.INPUT_INVALID, "Dữ liệu yêu cầu không hợp lệ"));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<BaseResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        String msg = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : "";
+        if (msg.contains("uk_tickets_active_seat")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Một hoặc nhiều ghế đã có người giữ hoặc đặt"));
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(BaseResponse.error(ApplicationCode.USER_EXITS, "Dữ liệu bị trùng lặp hoặc vi phạm ràng buộc toàn vẹn"));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<BaseResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Bạn không có quyền thực hiện thao tác này"));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<BaseResponse<Void>> handleAuthentication(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(BaseResponse.error(ApplicationCode.INVALID_TOKEN, "Chưa đăng nhập hoặc phiên đã hết hạn"));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<BaseResponse<Void>> handleUnhandled(Exception ex) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Đã xảy ra lỗi hệ thống"));
+    }
+}
