@@ -1,0 +1,88 @@
+# Feature 4: Khu vực, Tuyến đường, Chuyến xe & Tìm kiếm Công khai
+
+- **Sprint:** Sprint 1 (Nền tảng & Quản lý danh mục)
+- **Mã công việc:** `1.4` (`1.4.1`, `1.4.2`, `1.4.3`)
+- **Story Points:** 10 | **Thời gian:** 03/11 – 06/11
+- **Phụ thuộc:** Feature 2 (`V3`, `V5`), Feature 3
+- **Frontend tích hợp:** `nmcnpm-admin` (`/tuyen-duong`, `/chuyen`), `Design/nmcnpm` (`/`, `/ket-qua-tim-chuyen`, `/chi-tiet-chuyen`)
+
+---
+
+## 1. Đầu việc Backend cần code
+
+- **Entities:** `Area` (`areas`), `Route` (`routes`), `Trip` (`trips`), `TripHistoryEvent` (`trip_history_events`).
+- **Observer Pattern (Lịch sử chuyến):**
+  - `TripStateChangedEvent(Trip trip, TripHistoryEvent.EventType eventType, OffsetDateTime occurredAt, UserAccount actor, String description)`.
+  - `TripHistoryEventListener` (`@EventListener`) tự động ghi bản ghi append-only vào `trip_history_events` mỗi khi Service gọi `applicationEventPublisher.publishEvent(...)`.
+- **Repositories:** `AreaRepository`, `RouteRepository` (kèm projection đếm `tripCount`), `TripRepository` (kèm query tổng hợp `assignment` + `seatSummary` chống N+1), `TripHistoryEventRepository`.
+- **Controllers & Services:**
+  - `AreaController` (`GET /areas`)
+  - `RouteController` (`GET/POST/PATCH /bus-companies/{companyId}/routes`)
+  - `CompanyTripController` (`GET/POST/PATCH/DELETE /bus-companies/{companyId}/trips`, `GET .../trips/form-options`, `GET .../trips/{tripId}`, `POST .../publish`, `POST .../cancel`)
+  - `PublicTripController` (`GET /trips`, `GET /trips/{tripId}?includeSeats=true`, `GET /trips/{tripId}/seats`)
+
+---
+
+## 2. Hợp đồng API (Tối ưu 1–2 API / màn hình)
+
+| Method & Path | Mục đích | Điểm tối ưu |
+|---|---|---|
+| `GET /areas` | Danh mục tỉnh/huyện `ACTIVE` (`keyword`, `parentId`, `type`) | Cache toàn app |
+| `GET /bus-companies/{id}/routes` | Danh sách tuyến của hãng | Trả sẵn `tripCount` trong 1 query `GROUP BY` |
+| `POST / PATCH .../routes` | Tạo / sửa / tạm dừng tuyến | Validate điểm đi ≠ điểm đến |
+| `GET /bus-companies/{id}/trips` | Danh sách chuyến quản trị (`date`, `status`, `routeId`, `assignmentStatus`) | **Gộp sẵn `assignment` + `seatSummary`** → giảm từ ~70 API xuống **1 API** |
+| `GET /bus-companies/{id}/trips/form-options` | Nạp dropdown Tạo/Gán chuyến | Gộp `routes[] + vehicles[] + drivers[]` vào **1 API** |
+| `GET /bus-companies/{id}/trips/{tripId}` | Chi tiết chuyến Admin (`TripDetailResponse`) | Trả trọn `seats`, `assignment`, `passengers[]`, `history[]`, `actions` (**1 API**) |
+| `POST / PATCH / DELETE .../trips` | Tạo / sửa / xóa chuyến nháp | `fareAmount` mặc định lấy từ `route.baseFareAmount` |
+| `POST .../trips/{tripId}/publish` | Mở bán chuyến | Snapshot `trip_seats` + chuyển `SCHEDULED/OPEN` |
+| `POST .../trips/{tripId}/cancel` | Hủy chuyến (`reason`, `description?`) | Hủy đồng loạt toàn bộ booking/ticket còn hiệu lực |
+| `GET /trips` | Tìm chuyến công khai (`origin_area_id`, `destination_area_id`, `departure_date`) | Trả kèm `availableSeats`, `totalSeats` (**1 API**) |
+| `GET /trips/{tripId}?includeSeats=true` | Chi tiết chuyến + sơ đồ ghế khách hàng | Gộp `/trips/{id}` + `/trips/{id}/seats` thành **1 API** |
+
+---
+
+## 3. Quy tắc nghiệp vụ (Business Rules)
+
+### 3.1. Khu vực & Tuyến đường
+1. `areas`: chỉ trả `status = ACTIVE`; không cho phép `parent_id = id`.
+2. `routes`:
+   - `originAreaId != destinationAreaId`, cả 2 khu vực phải tồn tại và `ACTIVE`.
+   - `code` chuẩn hóa in hoa, duy nhất trong phạm vi nhà xe (`uk_routes_company_code`).
+   - `baseFareAmount > 0`, `distanceKm > 0`, `durationMinutes > 0`.
+   - Không xóa vật lý tuyến; ngừng khai thác bằng `status = INACTIVE`.
+
+### 3.2. Quản lý Chuyến xe (Admin)
+1. **Tạo chuyến (`POST .../trips`):**
+   - Tuyến phải thuộc nhà xe và đang `ACTIVE`.
+   - `tripCode` chuẩn hóa in hoa, duy nhất trong toàn nhà xe (khóa thêm bằng Trigger `trg_trips_company_unique_code`).
+   - `bookingCutoffAt` mặc định = `departureAt - 30 phút`. Bắt buộc `bookingCutoffAt < departureAt < expectedArrivalAt`.
+   - `fareAmount`: nếu không gửi thì tự copy `route.baseFareAmount` (`> 0`). Khi trả `TripResponse`, map `baseFareAmount = trip.fareAmount`.
+   - Khởi tạo `status = DRAFT`, `salesStatus = CLOSED`, `driverWage = request.driverWage ?? 0` (`>= 0`). Bắn Observer event `CREATED`.
+2. **Sửa chuyến (`PATCH .../trips/{tripId}`):**
+   - Chỉ cho sửa chuyến đang `DRAFT + CLOSED`.
+   - Nếu đổi `departureAt` mà không gửi `expectedArrivalAt`/`bookingCutoffAt` → tự tịnh tiến theo độ lệch `Duration.between(oldDeparture, newDeparture)`.
+3. **Mở bán chuyến (`POST .../trips/{tripId}/publish`):**
+   - Idempotent: đã `SCHEDULED + OPEN` thì trả về ngay.
+   - Chỉ mở bán từ `DRAFT + CLOSED`; bắt buộc `bookingCutoffAt > now`, `fareAmount > 0`, đã có `trip_vehicle_assignments (ACTIVE)` với xe `ACTIVE` đã cấu hình sơ đồ ghế khớp `passengerCapacity`, và đã có `trip_driver_assignments (PRIMARY)`.
+   - Snapshot ghế từ `seat_layout_seats` sang `trip_seats`, chuyển `SCHEDULED + OPEN`, bắn event `PUBLISHED`.
+4. **Hủy chuyến (`POST .../trips/{tripId}/cancel`):**
+   - Idempotent nếu đã `CANCELLED`; chỉ hủy được khi `status IN (DRAFT, SCHEDULED)` và `actual_departure_at IS NULL`.
+   - Bắt buộc `reason` (≤ 500 ký tự), tùy chọn `description` (≤ 2000 ký tự).
+   - Khóa `Trip` và toàn bộ `Booking` liên quan: đơn `HOLDING` quá hạn chuyển `EXPIRED`, đơn `HOLDING`/`CONFIRMED` còn hạn chuyển `CANCELLED` (đồng bộ xuống toàn bộ `tickets`).
+   - Set `status = CANCELLED`, `salesStatus = CLOSED`, `cancelled_at = now`, bắn event `CANCELLED`.
+5. **Xóa chuyến (`DELETE .../trips/{tripId}`):**
+   - Chỉ cho xóa chuyến `DRAFT + CLOSED` chưa có `bookings`, `tickets`, hay `trip_incidents`.
+
+### 3.3. Tìm kiếm công khai (Khách hàng)
+- Chỉ trả chuyến thỏa mãn đồng thời: `status = SCHEDULED`, `sales_status = OPEN`, `bus_companies.status = ACTIVE`, `booking_cutoff_at > now`, và `departure_at` thuộc ngày `departure_date` (quy đổi theo `bus_companies.timezone`).
+- Khi trả `seats[]`, chạy `expireHolds(tripId, now)` trước để giải phóng ghế hết hạn giữ 5 phút, và trả kèm `deck = 1`, `seatClass = "STANDARD"` cho `toSeatRows()` của `Design/nmcnpm`.
+
+---
+
+## 4. Test Cases bắt buộc
+
+- [ ] Tạo tuyến trùng `code` trong cùng hãng → `409`; trùng `originAreaId == destinationAreaId` → `400`.
+- [ ] Tạo chuyến có `departureAt >= expectedArrivalAt` hoặc `bookingCutoffAt >= departureAt` → `400`.
+- [ ] Publish chuyến chưa phân xe/tài xế → `400`; phân công xong publish → sinh đúng `N` dòng `trip_seats` và 1 dòng `PUBLISHED` trong `trip_history_events` qua Observer.
+- [ ] Hủy chuyến đang có booking `CONFIRMED` → booking & tickets tự động chuyển `CANCELLED`.
+- [ ] `GET /bus-companies/{id}/trips` trả đầy đủ `assignment` + `seatSummary` không phát sinh N+1 query (kiểm chứng bằng Hibernate `Statistics`).
