@@ -108,4 +108,33 @@ class AuthServiceImplTest {
         verify(userRepository, never()).saveAndFlush(any());
     }
 
+    @Test
+    void register_duplicatePhone_throwsConflict() {
+        RegisterRequest req = new RegisterRequest();
+        req.setFullName("A");
+        req.setPhone("0912345678");
+        req.setPassword("Pass1234!");
+        when(userRepository.existsByPhone("0912345678")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(e -> ((ApplicationException) e).getApplicationCode())
+                .isEqualTo(ApplicationCode.USER_EXITS);
+    }
+
+    @Test
+    void register_duplicateEmail_throwsConflict() {
+        RegisterRequest req = new RegisterRequest();
+        req.setFullName("A");
+        req.setPhone("0912345678");
+        req.setEmail("a@test.vn");
+        req.setPassword("Pass1234!");
+        when(userRepository.existsByPhone("0912345678")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("a@test.vn")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Email");
+    }
+
 }
