@@ -99,4 +99,15 @@ class ProfileServiceImplTest {
                 .hasMessageContaining("Số điện thoại đã được sử dụng");
     }
 
+    @Test
+    void updateProfile_BUG009_invalidNonBlankPhone_throwsBadRequestInsteadOfClearing() {
+        UpdateProfileRequest req = new UpdateProfileRequest();
+        req.setPhone("abc");
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> profileService.updateProfile(user, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("9 chữ số");
+    }
+
 }
