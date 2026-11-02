@@ -59,4 +59,21 @@ class ProfileServiceImplTest {
                 .hasMessageContaining("Không tìm thấy");
     }
 
+    @Test
+    void updateProfile_changesPhone_resetsPhoneVerifiedAt() {
+        UpdateProfileRequest req = new UpdateProfileRequest();
+        req.setFullName("  Tran Van B  ");
+        req.setPhone("0987654321");
+
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.existsByPhoneAndIdNot("0987654321", user.getId())).thenReturn(false);
+        when(userRepository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ProfileResponse res = profileService.updateProfile(user, req);
+
+        assertThat(res.getFullName()).isEqualTo("Tran Van B");
+        assertThat(res.getPhone()).isEqualTo("0987654321");
+        assertThat(res.getPhoneVerifiedAt()).isNull();
+    }
+
 }
