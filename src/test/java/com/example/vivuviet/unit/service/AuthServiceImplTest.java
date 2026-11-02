@@ -190,4 +190,47 @@ class AuthServiceImplTest {
                 .isEqualTo(ApplicationCode.USER_DEACTIVATE);
     }
 
+    @Test
+    void refresh_validSession_revokesOldAndIssuesNewTokens() {
+        RefreshRequest req = new RefreshRequest();
+        req.setRefreshToken("raw-refresh");
+        AuthSession session = new AuthSession();
+        session.setId(UUID.randomUUID());
+        session.setUser(activeUser);
+        session.setExpiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(2));
+
+        when(authSessionRepository.findByRefreshTokenHashWithUser(NormalizationUtils.sha256Hex("raw-refresh")))
+                .thenReturn(Optional.of(session));
+        when(companyMemberRepository.findActiveMembershipsWithCompany(
+                activeUser.getId(), CompanyMemberStatus.ACTIVE, BusCompanyStatus.ACTIVE))
+                .thenReturn(List.of());
+        when(jwtService.generateAccessToken(any(), any())).thenReturn("new-access");
+        when(jwtService.generateRefreshToken()).thenReturn("new-refresh");
+        when(jwtService.getAccessTokenSeconds()).thenReturn(900L);
+        when(jwtService.getRefreshTokenDays()).thenReturn(14L);
+
+        TokenResponse res = authService.refresh(req, "JUnit");
+
+        assertThat(res.getAccessToken()).isEqualTo("new-access");
+        assertThat(session.getRevokedAt()).isNotNull();
+        verify(authSessionRepository, times(2)).save(any(AuthSession.class));
+    }
+
+    @Test
+    void refresh_revokedSession_throwsUnauthorized() {
+        RefreshRequest req = new RefreshRequest();
+        req.setRefreshToken("old-refresh");
+        AuthSession session = new AuthSession();
+        session.setUser(activeUser);
+        session.setRevokedAt(OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(5));
+        session.setExpiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(1));
+
+        when(authSessionRepository.findByRefreshTokenHashWithUser(anyString())).thenReturn(Optional.of(session));
+
+        assertThatThrownBy(() -> authService.refresh(req, "JUnit"))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(e -> ((ApplicationException) e).getApplicationCode())
+                .isEqualTo(ApplicationCode.INVALID_TOKEN);
+    }
+
 }
