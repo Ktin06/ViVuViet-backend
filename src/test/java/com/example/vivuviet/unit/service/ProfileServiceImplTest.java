@@ -76,4 +76,27 @@ class ProfileServiceImplTest {
         assertThat(res.getPhoneVerifiedAt()).isNull();
     }
 
+    @Test
+    void updateProfile_blankName_throwsBadRequest() {
+        UpdateProfileRequest req = new UpdateProfileRequest();
+        req.setFullName("   ");
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> profileService.updateProfile(user, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Họ tên");
+    }
+
+    @Test
+    void updateProfile_duplicatePhone_throwsConflict() {
+        UpdateProfileRequest req = new UpdateProfileRequest();
+        req.setPhone("0999888777");
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.existsByPhoneAndIdNot("0999888777", user.getId())).thenReturn(true);
+
+        assertThatThrownBy(() -> profileService.updateProfile(user, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Số điện thoại đã được sử dụng");
+    }
+
 }
