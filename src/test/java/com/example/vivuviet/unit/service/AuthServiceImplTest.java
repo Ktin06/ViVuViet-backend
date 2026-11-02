@@ -233,4 +233,48 @@ class AuthServiceImplTest {
                 .isEqualTo(ApplicationCode.INVALID_TOKEN);
     }
 
+    @Test
+    void logout_revokesSessionAndBlacklistsAccessToken() {
+        AuthSession session = new AuthSession();
+        session.setUser(activeUser);
+        when(authSessionRepository.findByRefreshTokenHashWithUser(anyString())).thenReturn(Optional.of(session));
+        JwtService.ParsedToken parsed = new JwtService.ParsedToken(
+                activeUser.getId(), OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(10));
+        when(jwtService.parseAndVerify("raw-access")).thenReturn(Optional.of(parsed));
+        when(blacklistTokenRepository.existsByTokenHash(anyString())).thenReturn(false);
+
+        authService.logout("raw-refresh", "raw-access");
+
+        assertThat(session.getRevokedAt()).isNotNull();
+        verify(blacklistTokenRepository).save(any(BlacklistToken.class));
+    }
+
+    @Test
+    void getMyCompanies_returnsActiveCompanyWithRoles() {
+        BusCompany company = new BusCompany();
+        company.setId(UUID.randomUUID());
+        company.setName("ViVu Express");
+        company.setSlug("vivu");
+        company.setStatus(BusCompanyStatus.ACTIVE);
+
+        CompanyMember member = new CompanyMember();
+        member.setId(UUID.randomUUID());
+        member.setCompany(company);
+        member.setUser(activeUser);
+        member.setStatus(CompanyMemberStatus.ACTIVE);
+
+        CompanyMemberRole role = new CompanyMemberRole(member, CompanyMemberRoleType.COMPANY_ADMIN);
+
+        when(companyMemberRepository.findActiveMembershipsWithCompany(
+                activeUser.getId(), CompanyMemberStatus.ACTIVE, BusCompanyStatus.ACTIVE))
+                .thenReturn(List.of(member));
+        when(companyMemberRoleRepository.findAllByMembershipIds(List.of(member.getId())))
+                .thenReturn(List.of(role));
+
+        List<MyCompanyResponse> companies = authService.getMyCompanies(activeUser);
+
+        assertThat(companies).hasSize(1);
+        assertThat(companies.get(0).getCompanyName()).isEqualTo("ViVu Express");
+        assertThat(companies.get(0).getRoles()).containsExactly(CompanyMemberRoleType.COMPANY_ADMIN);
+    }
 }
