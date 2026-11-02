@@ -137,4 +137,57 @@ class AuthServiceImplTest {
                 .hasMessageContaining("Email");
     }
 
+    @Test
+    void login_withEmail_issuesAccessAndRefreshTokens() {
+        LoginRequest req = new LoginRequest();
+        req.setIdentifier("a@test.vn");
+        req.setPassword("Pass1234!");
+
+        when(userRepository.findByEmailIgnoreCase("a@test.vn")).thenReturn(Optional.of(activeUser));
+        when(passwordEncoder.matches("Pass1234!", "encoded-pw")).thenReturn(true);
+        when(companyMemberRepository.findActiveMembershipsWithCompany(
+                activeUser.getId(), CompanyMemberStatus.ACTIVE, BusCompanyStatus.ACTIVE))
+                .thenReturn(List.of());
+        when(jwtService.generateAccessToken(any(), any())).thenReturn("jwt-access");
+        when(jwtService.generateRefreshToken()).thenReturn("raw-refresh-token");
+        when(jwtService.getAccessTokenSeconds()).thenReturn(900L);
+        when(jwtService.getRefreshTokenDays()).thenReturn(14L);
+
+        TokenResponse tokens = authService.login(req, "JUnit");
+
+        assertThat(tokens.getAccessToken()).isEqualTo("jwt-access");
+        assertThat(tokens.getRefreshToken()).isEqualTo("raw-refresh-token");
+        assertThat(tokens.getTokenType()).isEqualTo("Bearer");
+        verify(authSessionRepository).save(any(AuthSession.class));
+    }
+
+    @Test
+    void login_wrongPassword_throwsUnauthorized() {
+        LoginRequest req = new LoginRequest();
+        req.setIdentifier("0912345678");
+        req.setPassword("wrong");
+        when(userRepository.findByPhone("0912345678")).thenReturn(Optional.of(activeUser));
+        when(passwordEncoder.matches("wrong", "encoded-pw")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(req, "JUnit"))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(e -> ((ApplicationException) e).getApplicationCode())
+                .isEqualTo(ApplicationCode.INVALID_PASSWORD);
+    }
+
+    @Test
+    void login_suspendedAccount_throwsForbidden() {
+        activeUser.setAccountStatus(UserAccountStatus.SUSPENDED);
+        LoginRequest req = new LoginRequest();
+        req.setIdentifier("a@test.vn");
+        req.setPassword("Pass1234!");
+        when(userRepository.findByEmailIgnoreCase("a@test.vn")).thenReturn(Optional.of(activeUser));
+        when(passwordEncoder.matches("Pass1234!", "encoded-pw")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login(req, "JUnit"))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(e -> ((ApplicationException) e).getApplicationCode())
+                .isEqualTo(ApplicationCode.USER_DEACTIVATE);
+    }
+
 }
