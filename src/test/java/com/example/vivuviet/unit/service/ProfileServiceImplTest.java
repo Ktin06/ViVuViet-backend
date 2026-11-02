@@ -110,4 +110,26 @@ class ProfileServiceImplTest {
                 .hasMessageContaining("9 chữ số");
     }
 
+    @Test
+    void updateProfile_BUG009_invalidEmailFormat_throwsBadRequest() {
+        UpdateProfileRequest req = new UpdateProfileRequest();
+        req.setEmail("not-an-email");
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> profileService.updateProfile(user, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("định dạng");
+    }
+
+    @Test
+    void updateProfile_clearingBothPhoneAndEmail_throwsBadRequest() {
+        UpdateProfileRequest req = new UpdateProfileRequest();
+        req.setPhone("");
+        req.setEmail("");
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> profileService.updateProfile(user, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("ít nhất số điện thoại hoặc email");
+    }
 }
