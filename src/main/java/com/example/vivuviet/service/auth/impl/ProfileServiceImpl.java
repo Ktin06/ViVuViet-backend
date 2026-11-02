@@ -41,7 +41,7 @@ public class ProfileServiceImpl implements ProfileService {
         }
         if (request.getPhone() != null) {
             String phone = NormalizationUtils.normalizePhone(request.getPhone());
-            if (phone != null && phone.length() < 9) {
+            if (!request.getPhone().isBlank() && (phone == null || phone.length() < 9)) {
                 throw ApplicationException.badRequest("Số điện thoại phải có ít nhất 9 chữ số");
             }
             if (phone != null && userRepository.existsByPhoneAndIdNot(phone, entity.getId())) {
@@ -54,6 +54,9 @@ public class ProfileServiceImpl implements ProfileService {
         }
         if (request.getEmail() != null) {
             String email = NormalizationUtils.normalizeEmail(request.getEmail());
+            if (email != null && !email.contains("@")) {
+                throw ApplicationException.badRequest("Email không đúng định dạng");
+            }
             if (email != null && userRepository.existsByEmailIgnoreCaseAndIdNot(email, entity.getId())) {
                 throw ApplicationException.conflict(ApplicationCode.USER_EXITS, "Email đã được sử dụng");
             }
