@@ -291,4 +291,40 @@ class TripServiceImplTest {
                 .hasMessageContaining("Không tìm thấy");
     }
 
+    @Test
+    void getPublicTripSeats_publishedTrip_marksOccupiedSeatUnavailable() {
+        trip.setStatus(TripStatus.SCHEDULED);
+        trip.setSalesStatus(TripSalesStatus.OPEN);
+        TripSeat seat1 = new TripSeat();
+        seat1.setId(UUID.randomUUID());
+        seat1.setSeatCode("A1");
+        seat1.setRowNo(1);
+        seat1.setColumnNo(1);
+
+        Ticket activeTicket = new Ticket();
+        activeTicket.setTripSeat(seat1);
+        activeTicket.setStatus(TicketStatus.CONFIRMED);
+
+        when(tripRepository.findPublishedTripById(trip.getId())).thenReturn(Optional.of(trip));
+        when(bookingRepository.findExpiredHolds(eq(trip.getId()), eq(BookingStatus.HOLDING), any())).thenReturn(List.of());
+        when(tripSeatRepository.findAllByTripIdOrderByRowNoAscColumnNoAsc(trip.getId())).thenReturn(List.of(seat1));
+        when(ticketRepository.findAllByTripIdAndStatuses(eq(trip.getId()), any())).thenReturn(List.of(activeTicket));
+
+        List<TripSeatResponse> seats = tripService.getPublicTripSeats(trip.getId());
+
+        assertThat(seats).hasSize(1);
+        assertThat(seats.get(0).isAvailable()).isFalse();
+    }
+
+    @Test
+    void updateTrip_updatesFareWhenDraft() {
+        UpdateTripRequest req = new UpdateTripRequest();
+        req.setFareAmount(180_000L);
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(tripRepository.findByIdAndCompanyIdForUpdate(trip.getId(), companyId)).thenReturn(Optional.of(trip));
+        when(tripRepository.saveAndFlush(any(Trip.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TripResponse res = tripService.updateTrip(companyId, trip.getId(), req);
+        assertThat(res.getBaseFareAmount()).isEqualTo(180_000L);
+    }
 }
