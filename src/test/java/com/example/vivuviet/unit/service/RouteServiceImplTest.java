@@ -159,4 +159,39 @@ class RouteServiceImplTest {
                 .hasMessageContaining("Quãng đường");
     }
 
+    @Test
+    void listRoutes_mapsTripCountsFromProjection() {
+        Route r = new Route();
+        r.setId(UUID.randomUUID());
+        r.setCompany(company);
+        r.setCode("HN-HP");
+        r.setName("HN - HP");
+        r.setOriginArea(hn);
+        r.setDestinationArea(hp);
+        r.setBaseFareAmount(120_000L);
+        r.setStatus(RouteStatus.ACTIVE);
+
+        RouteRepository.RouteTripCountProjection proj = mock(RouteRepository.RouteTripCountProjection.class);
+        when(proj.getRouteId()).thenReturn(r.getId());
+        when(proj.getTripCount()).thenReturn(5L);
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(routeRepository.findAllByCompanyWithAreas(companyId, null, null)).thenReturn(List.of(r));
+        when(routeRepository.countTripsByCompany(companyId)).thenReturn(List.of(proj));
+
+        List<RouteResponse> result = routeService.listRoutes(companyId, null, null);
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getTripCount()).isEqualTo(5L);
+    }
+
+    @Test
+    void getRoute_notFound_throwsNotFound() {
+        UUID routeId = UUID.randomUUID();
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(routeRepository.findByIdAndCompanyIdWithAreas(routeId, companyId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> routeService.getRoute(companyId, routeId))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Không tìm thấy tuyến đường");
+    }
 }
