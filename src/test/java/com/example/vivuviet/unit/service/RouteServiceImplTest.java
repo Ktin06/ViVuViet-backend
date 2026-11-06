@@ -102,4 +102,42 @@ class RouteServiceImplTest {
                 .hasMessageContaining("không được trùng nhau");
     }
 
+    @Test
+    void createRoute_duplicateCode_throwsConflict() {
+        CreateRouteRequest req = new CreateRouteRequest();
+        req.setCode("HN-HP");
+        req.setName("Route");
+        req.setOriginAreaId(hn.getId());
+        req.setDestinationAreaId(hp.getId());
+        req.setBaseFareAmount(100_000L);
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(routeRepository.existsByCompanyIdAndCodeIgnoreCase(companyId, "HN-HP")).thenReturn(true);
+
+        assertThatThrownBy(() -> routeService.createRoute(companyId, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Mã tuyến đã tồn tại");
+    }
+
+    @Test
+    void createRoute_BUG007_blankNameOrNonPositiveFare_throwsBadRequest() {
+        CreateRouteRequest req = new CreateRouteRequest();
+        req.setCode("HN-HP");
+        req.setName("   ");
+        req.setOriginAreaId(hn.getId());
+        req.setDestinationAreaId(hp.getId());
+        req.setBaseFareAmount(100_000L);
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        assertThatThrownBy(() -> routeService.createRoute(companyId, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Tên tuyến");
+
+        req.setName("Route A");
+        req.setBaseFareAmount(0L);
+        assertThatThrownBy(() -> routeService.createRoute(companyId, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Giá vé cơ bản");
+    }
+
 }
