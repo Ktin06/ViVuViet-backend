@@ -75,6 +75,17 @@ public class RouteServiceImpl implements RouteService {
         }
         String code = NormalizationUtils.normalizeCode(request.getCode());
         if (code == null) throw ApplicationException.badRequest("Mã tuyến không được để trống");
+        String name = NormalizationUtils.trimToNull(request.getName());
+        if (name == null) throw ApplicationException.badRequest("Tên tuyến không được để trống");
+        if (request.getDistanceKm() != null && request.getDistanceKm().signum() <= 0) {
+            throw ApplicationException.badRequest("Quãng đường phải lớn hơn 0");
+        }
+        if (request.getDurationMinutes() != null && request.getDurationMinutes() <= 0) {
+            throw ApplicationException.badRequest("Thời gian di chuyển phải lớn hơn 0");
+        }
+        if (request.getBaseFareAmount() == null || request.getBaseFareAmount() <= 0) {
+            throw ApplicationException.badRequest("Giá vé cơ bản phải lớn hơn 0");
+        }
         if (routeRepository.existsByCompanyIdAndCodeIgnoreCase(companyId, code)) {
             throw ApplicationException.conflict(ApplicationCode.USER_EXITS, "Mã tuyến đã tồn tại trong nhà xe");
         }
@@ -86,7 +97,7 @@ public class RouteServiceImpl implements RouteService {
         Route route = new Route();
         route.setCompany(company);
         route.setCode(code);
-        route.setName(request.getName().trim());
+        route.setName(name);
         route.setOriginArea(origin);
         route.setDestinationArea(destination);
         route.setDistanceKm(request.getDistanceKm());
@@ -127,9 +138,18 @@ public class RouteServiceImpl implements RouteService {
         if (route.getOriginArea().getId().equals(route.getDestinationArea().getId())) {
             throw ApplicationException.badRequest("Điểm đi và điểm đến không được trùng nhau");
         }
-        if (request.getDistanceKm() != null) route.setDistanceKm(request.getDistanceKm());
-        if (request.getDurationMinutes() != null) route.setDurationMinutes(request.getDurationMinutes());
-        if (request.getBaseFareAmount() != null) route.setBaseFareAmount(request.getBaseFareAmount());
+        if (request.getDistanceKm() != null) {
+            if (request.getDistanceKm().signum() <= 0) throw ApplicationException.badRequest("Quãng đường phải lớn hơn 0");
+            route.setDistanceKm(request.getDistanceKm());
+        }
+        if (request.getDurationMinutes() != null) {
+            if (request.getDurationMinutes() <= 0) throw ApplicationException.badRequest("Thời gian di chuyển phải lớn hơn 0");
+            route.setDurationMinutes(request.getDurationMinutes());
+        }
+        if (request.getBaseFareAmount() != null) {
+            if (request.getBaseFareAmount() <= 0) throw ApplicationException.badRequest("Giá vé cơ bản phải lớn hơn 0");
+            route.setBaseFareAmount(request.getBaseFareAmount());
+        }
         if (request.getStatus() != null) route.setStatus(request.getStatus());
 
         Route saved = routeRepository.saveAndFlush(route);
