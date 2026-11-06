@@ -179,4 +179,61 @@ class TripServiceImplTest {
                 .hasMessageContaining("sau giờ khởi hành");
     }
 
+    @Test
+    void publishTrip_withoutActiveVehicleAssignment_throwsBadRequest() {
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(tripRepository.findByIdAndCompanyIdForUpdate(trip.getId(), companyId)).thenReturn(Optional.of(trip));
+        when(vehicleAssignmentRepository.findActiveByTripId(trip.getId())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> tripService.publishTrip(companyId, trip.getId(), actor))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("xe");
+    }
+
+    @Test
+    void publishTrip_withVehicleAndSeats_setsScheduledAndOpensSales() {
+        Vehicle v = new Vehicle();
+        v.setId(UUID.randomUUID());
+        v.setPlateNormalized("29B12345");
+        v.setPassengerCapacity(1);
+        v.setStatus(VehicleStatus.ACTIVE);
+        TripVehicleAssignment va = new TripVehicleAssignment();
+        va.setTrip(trip);
+        va.setVehicle(v);
+
+        CompanyMember cm = new CompanyMember();
+        cm.setUser(actor);
+        DriverProfile dp = new DriverProfile();
+        dp.setId(UUID.randomUUID());
+        dp.setMembership(cm);
+        TripDriverAssignment da = new TripDriverAssignment();
+        da.setDriverProfile(dp);
+
+        SeatLayout layout = new SeatLayout();
+        layout.setId(UUID.randomUUID());
+        SeatLayoutSeat s1 = new SeatLayoutSeat();
+        s1.setSeatCode("A1");
+        s1.setRowNo(1);
+        s1.setColumnNo(1);
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(tripRepository.findByIdAndCompanyIdForUpdate(trip.getId(), companyId)).thenReturn(Optional.of(trip));
+        when(vehicleAssignmentRepository.findActiveByTripId(trip.getId())).thenReturn(Optional.of(va));
+        when(driverAssignmentRepository.findActiveByTripIdAndDutyRole(trip.getId(), DriverDutyRole.PRIMARY))
+                .thenReturn(Optional.of(da));
+        when(vehicleRepository.findByIdAndCompanyIdForUpdate(v.getId(), companyId)).thenReturn(Optional.of(v));
+        when(seatLayoutRepository.findByVehicleId(v.getId())).thenReturn(Optional.of(layout));
+        when(seatLayoutSeatRepository.findAllBySeatLayoutIdOrderByRowNoAscColumnNoAsc(layout.getId()))
+                .thenReturn(List.of(s1));
+        when(tripSeatRepository.findAllByTripIdOrderByRowNoAscColumnNoAsc(trip.getId())).thenReturn(List.of());
+        when(tripRepository.saveAndFlush(any(Trip.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tripSeatRepository.countByTripId(trip.getId())).thenReturn(1L);
+
+        TripResponse res = tripService.publishTrip(companyId, trip.getId(), actor);
+
+        assertThat(res.getStatus()).isEqualTo(TripStatus.SCHEDULED);
+        assertThat(res.getSalesStatus()).isEqualTo(TripSalesStatus.OPEN);
+        verify(tripSeatRepository).saveAllAndFlush(any());
+    }
+
 }
