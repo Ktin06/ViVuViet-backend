@@ -236,4 +236,39 @@ class TripServiceImplTest {
         verify(tripSeatRepository).saveAllAndFlush(any());
     }
 
+    @Test
+    void deleteTrip_scheduledTrip_throwsConflict() {
+        trip.setStatus(TripStatus.SCHEDULED);
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(tripRepository.findByIdAndCompanyIdForUpdate(trip.getId(), companyId)).thenReturn(Optional.of(trip));
+
+        assertThatThrownBy(() -> tripService.deleteTrip(companyId, trip.getId()))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("nháp");
+    }
+
+    @Test
+    void cancelTrip_cancelsTripAndActiveBookings() {
+        trip.setStatus(TripStatus.SCHEDULED);
+        Booking b = new Booking();
+        b.setId(UUID.randomUUID());
+        b.setTrip(trip);
+        b.setStatus(BookingStatus.CONFIRMED);
+
+        CancelTripRequest req = new CancelTripRequest();
+        req.setReason("Thời tiết xấu");
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(tripRepository.findByIdAndCompanyIdForUpdate(trip.getId(), companyId)).thenReturn(Optional.of(trip));
+        when(bookingRepository.findAllByTripIdForUpdate(trip.getId())).thenReturn(List.of(b));
+        when(ticketRepository.findAllByBookingIds(List.of(b.getId()))).thenReturn(List.of());
+        when(tripRepository.saveAndFlush(any(Trip.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tripSeatRepository.countByTripId(trip.getId())).thenReturn(0L);
+
+        TripResponse res = tripService.cancelTrip(companyId, trip.getId(), req, actor);
+
+        assertThat(res.getStatus()).isEqualTo(TripStatus.CANCELLED);
+        assertThat(b.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+    }
+
 }
