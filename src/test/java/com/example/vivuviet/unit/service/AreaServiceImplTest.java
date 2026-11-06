@@ -56,4 +56,17 @@ class AreaServiceImplTest {
         verify(areaRepository).searchActive(null, null, null);
     }
 
+    @Test
+    void searchAreas_rootAreaWithoutParent_setsParentIdNull() {
+        Area root = new Area();
+        root.setId(UUID.randomUUID());
+        root.setCode("HCM");
+        root.setName("TP. Hồ Chí Minh");
+        root.setAreaType("CITY");
+
+        when(areaRepository.searchActive(null, null, null)).thenReturn(List.of(root));
+        List<AreaResponse> res = areaService.searchAreas(null, null, null);
+        assertThat(res).hasSize(1);
+        assertThat(res.get(0).getParentId()).isNull();
+    }
 }
