@@ -271,4 +271,24 @@ class TripServiceImplTest {
         assertThat(b.getStatus()).isEqualTo(BookingStatus.CANCELLED);
     }
 
+    @Test
+    void searchPublicTrips_callsRepositoryWithScheduledOpen() {
+        UUID oId = UUID.randomUUID();
+        UUID dId = UUID.randomUUID();
+        when(tripRepository.searchPublicTrips(
+                eq(TripStatus.SCHEDULED), eq(TripSalesStatus.OPEN), eq(oId), eq(dId), any(), any(), any()))
+                .thenReturn(List.of());
+
+        List<TripResponse> res = tripService.searchPublicTrips(oId, dId, LocalDate.now().plusDays(1));
+        assertThat(res).isEmpty();
+    }
+
+    @Test
+    void getPublicTripSeats_nonPublishedTrip_throwsNotFound() {
+        when(tripRepository.findPublishedTripById(trip.getId())).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> tripService.getPublicTripSeats(trip.getId()))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Không tìm thấy");
+    }
+
 }
