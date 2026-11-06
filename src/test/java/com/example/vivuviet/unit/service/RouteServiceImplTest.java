@@ -140,4 +140,23 @@ class RouteServiceImplTest {
                 .hasMessageContaining("Giá vé cơ bản");
     }
 
+    @Test
+    void updateRoute_BUG007_nonPositiveDistanceOrDuration_throwsBadRequest() {
+        Route existing = new Route();
+        existing.setId(UUID.randomUUID());
+        existing.setCompany(company);
+        existing.setOriginArea(hn);
+        existing.setDestinationArea(hp);
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(routeRepository.findByIdAndCompanyIdWithAreas(existing.getId(), companyId)).thenReturn(Optional.of(existing));
+
+        UpdateRouteRequest req = new UpdateRouteRequest();
+        req.setDistanceKm(BigDecimal.ZERO);
+
+        assertThatThrownBy(() -> routeService.updateRoute(companyId, existing.getId(), req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Quãng đường");
+    }
+
 }
