@@ -261,8 +261,8 @@ erDiagram
    - Gộp bằng lái trực tiếp vào `driver_profiles` (quan hệ 1-1 với `company_members` của tài xế — mỗi tài xế chỉ chạy cho 1 nhà xe).
    - Không lưu trạng thái dẫn xuất gây dư thừa; trạng thái hiển thị đặt vé (`HOLDING`, `EXPIRED`, `CANCELLED`, `COMPLETED`, `PICKED_UP`, `NO_SHOW`, `BOOKED`) được tính nhất quán qua `BookingViewFilterStrategy`.
 2. **Chống Double-Booking (Concurrency):**
-   - Tầng Database: `CREATE UNIQUE INDEX uq_tickets_active_trip_seat ON tickets (trip_seat_id) WHERE ticket_status <> 'CANCELLED';`
-   - Tầng Application: Pessimistic Lock (`@Lock(LockModeType.PESSIMISTIC_WRITE)`) trên `TripSeatRepository` khi đặt vé.
+   - Tầng Database (`V6`): `CREATE UNIQUE INDEX uk_tickets_active_seat ON tickets (trip_seat_id) WHERE status IN ('HOLDING', 'CONFIRMED');` (đã xác minh chống trùng ghế khi đồng thời giữ/xác nhận vé).
+   - Tầng Application: Pessimistic Write Lock (`@Lock(LockModeType.PESSIMISTIC_WRITE)`) trên `TripRepository.findPublishedTripByIdForUpdate(tripId)` kết hợp `expireHolds(tripId, now)`.
 3. **5 Trigger toàn vẹn (`V7__init_integrity_triggers.sql`):**
    - Đảm bảo tài xế gắn vào `driver_profiles` phải có vai trò `DRIVER`.
    - Đảm bảo xe và tài xế phân công vào chuyến thuộc đúng `company_id` của chuyến đó.
