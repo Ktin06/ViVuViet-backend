@@ -82,4 +82,23 @@ class CompanyCustomerServiceImplTest {
         assertThat(unmatched).isEmpty();
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void listCustomers_noBookings_returnsEmpty() {
+        when(bookingRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        assertThat(customerService.listCustomers(companyId, null)).isEmpty();
+    }
+
+    @Test
+    void getCustomerDetail_returnsSummaryAndBookings() {
+        when(bookingRepository.findAllByCompanyAndCustomer(companyId, customer.getId())).thenReturn(List.of(booking));
+        when(ticketRepository.findAllByBookingIds(List.of(booking.getId()))).thenReturn(List.of(ticket));
+        when(ticketCollectionRepository.findAllByTicketIdInWithCollector(List.of(ticket.getId()))).thenReturn(List.of());
+        when(bookingService.toBookingResponse(any(), any(), any(), any())).thenReturn(BookingResponse.builder().id(booking.getId()).build());
+
+        CompanyCustomerDetailResponse detail = customerService.getCustomerDetail(companyId, customer.getId());
+        assertThat(detail.getCustomer().getFullName()).isEqualTo("Pham Van C");
+        assertThat(detail.getBookings()).hasSize(1);
+    }
+
 }
