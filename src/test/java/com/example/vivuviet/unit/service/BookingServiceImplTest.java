@@ -173,6 +173,17 @@ class BookingServiceImplTest {
                 .hasMessageContaining("trùng ghế");
     }
 
+    @Test
+    void createBooking_cutoffPassed_throwsConflict() {
+        trip.setBookingCutoffAt(OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(10));
+        CreateBookingRequest req = buildRequest(seatA1.getId());
+        when(tripRepository.findPublishedTripByIdForUpdate(trip.getId())).thenReturn(Optional.of(trip));
+
+        assertThatThrownBy(() -> bookingService.createBooking(customer, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("hết thời hạn");
+    }
+
     private CreateBookingRequest buildRequest(UUID seatId) {
         CreateBookingRequest.PassengerItem p = new CreateBookingRequest.PassengerItem();
         p.setSeatId(seatId);
