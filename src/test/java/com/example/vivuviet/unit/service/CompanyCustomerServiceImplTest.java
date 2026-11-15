@@ -101,4 +101,11 @@ class CompanyCustomerServiceImplTest {
         assertThat(detail.getBookings()).hasSize(1);
     }
 
+    @Test
+    void getCustomerDetail_noBookings_throwsNotFound() {
+        when(bookingRepository.findAllByCompanyAndCustomer(companyId, customer.getId())).thenReturn(List.of());
+        assertThatThrownBy(() -> customerService.getCustomerDetail(companyId, customer.getId()))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Không tìm thấy");
+    }
 }
