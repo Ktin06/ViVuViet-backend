@@ -158,6 +158,21 @@ class BookingServiceImplTest {
                 .hasMessageContaining("A1");
     }
 
+    @Test
+    void createBooking_duplicateSeatIdsInSameRequest_throwsBadRequest() {
+        CreateBookingRequest req = buildRequest(seatA1.getId());
+        CreateBookingRequest.PassengerItem dup = new CreateBookingRequest.PassengerItem();
+        dup.setSeatId(seatA1.getId());
+        dup.setPassengerName("Khach B");
+        dup.setPickupAddress("A");
+        dup.setDropoffAddress("B");
+        req.setPassengers(List.of(req.getPassengers().get(0), dup));
+
+        assertThatThrownBy(() -> bookingService.createBooking(customer, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("trùng ghế");
+    }
+
     private CreateBookingRequest buildRequest(UUID seatId) {
         CreateBookingRequest.PassengerItem p = new CreateBookingRequest.PassengerItem();
         p.setSeatId(seatId);
