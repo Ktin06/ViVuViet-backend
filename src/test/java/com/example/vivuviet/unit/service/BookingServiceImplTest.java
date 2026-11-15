@@ -184,6 +184,55 @@ class BookingServiceImplTest {
                 .hasMessageContaining("hết thời hạn");
     }
 
+    @Test
+    void cancelCustomerBooking_cancelsBookingAndTickets() {
+        Booking booking = new Booking();
+        booking.setId(UUID.randomUUID());
+        booking.setTrip(trip);
+        booking.setCustomer(customer);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setBookingCode("BK-001");
+
+        Ticket t = new Ticket();
+        t.setId(UUID.randomUUID());
+        t.setBooking(booking);
+        t.setTripSeat(seatA1);
+        t.setStatus(TicketStatus.CONFIRMED);
+        t.setPassengerTripStatus(PassengerTripStatus.WAITING_PICKUP);
+        t.setFareAmount(120_000L);
+
+        when(bookingRepository.findByIdAndCustomerIdForUpdate(booking.getId(), customer.getId()))
+                .thenReturn(Optional.of(booking));
+        when(ticketRepository.findAllByBookingId(booking.getId())).thenReturn(List.of(t));
+        when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(ticketRepository.saveAllAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(ticketCollectionRepository.findAllByTicketIdInWithCollector(any())).thenReturn(List.of());
+
+        CancelBookingRequest cancelReq = new CancelBookingRequest();
+        cancelReq.setReason("Doi lich");
+
+        BookingResponse res = bookingService.cancelCustomerBooking(customer, booking.getId(), cancelReq);
+
+        assertThat(res.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(t.getStatus()).isEqualTo(TicketStatus.CANCELLED);
+    }
+
+    @Test
+    void cancelCustomerBooking_expiredBooking_throwsConflict() {
+        Booking booking = new Booking();
+        booking.setId(UUID.randomUUID());
+        booking.setTrip(trip);
+        booking.setCustomer(customer);
+        booking.setStatus(BookingStatus.EXPIRED);
+        when(bookingRepository.findByIdAndCustomerIdForUpdate(booking.getId(), customer.getId()))
+                .thenReturn(Optional.of(booking));
+        when(ticketRepository.findAllByBookingId(booking.getId())).thenReturn(List.of());
+
+        assertThatThrownBy(() -> bookingService.cancelCustomerBooking(customer, booking.getId(), new CancelBookingRequest()))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("hết hạn");
+    }
+
     private CreateBookingRequest buildRequest(UUID seatId) {
         CreateBookingRequest.PassengerItem p = new CreateBookingRequest.PassengerItem();
         p.setSeatId(seatId);
