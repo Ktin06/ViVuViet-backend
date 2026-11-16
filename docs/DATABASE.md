@@ -264,6 +264,8 @@ erDiagram
    - Tầng Database (`V6`): `CREATE UNIQUE INDEX uk_tickets_active_seat ON tickets (trip_seat_id) WHERE status IN ('HOLDING', 'CONFIRMED');` (đã xác minh chống trùng ghế khi đồng thời giữ/xác nhận vé).
    - Tầng Application: Pessimistic Write Lock (`@Lock(LockModeType.PESSIMISTIC_WRITE)`) trên `TripRepository.findPublishedTripByIdForUpdate(tripId)` kết hợp `expireHolds(tripId, now)`.
 3. **5 Trigger toàn vẹn (`V7__init_integrity_triggers.sql`):**
-   - Đảm bảo tài xế gắn vào `driver_profiles` phải có vai trò `DRIVER`.
-   - Đảm bảo xe và tài xế phân công vào chuyến thuộc đúng `company_id` của chuyến đó.
-   - Đảm bảo `tickets.trip_id` luôn khớp với `bookings.trip_id` và `trip_seats.trip_id`.
+   - `trg_tickets_same_trip`: Đảm bảo `trip_seats.trip_id` của vé luôn trùng khớp `bookings.trip_id`.
+   - `trg_trip_vehicle_same_company`: Đảm bảo xe phân công thuộc đúng `company_id` của tuyến chuyến xe.
+   - `trg_trip_driver_same_company`: Đảm bảo `driver_profiles` phân công thuộc đúng `company_id` của tuyến chuyến xe.
+   - `trg_trips_company_unique_code`: Đảm bảo `trip_code` (không phân biệt hoa thường) là duy nhất trên toàn nhà xe.
+   - `trg_driver_profiles_single_company`: Đảm bảo thành viên có role `DRIVER` và mỗi `user_id` chỉ có tối đa 1 `driver_profiles` trên toàn hệ thống.
