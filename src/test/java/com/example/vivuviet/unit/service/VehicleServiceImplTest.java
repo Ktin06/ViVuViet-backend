@@ -107,4 +107,34 @@ class VehicleServiceImplTest {
                 .hasMessageContaining("Biển số xe đã tồn tại");
     }
 
+    @Test
+    void createVehicle_BUG008_blankPlateOrNonPositiveCapacity_throwsBadRequest() {
+        when(busCompanyRepository.findById(companyId)).thenReturn(Optional.of(company));
+
+        CreateVehicleRequest req = new CreateVehicleRequest();
+        req.setPlateNumber("   ");
+        req.setVehicleModel("Thaco");
+        req.setPassengerCapacity(20);
+        assertThatThrownBy(() -> vehicleService.createVehicle(companyId, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Biển số xe");
+
+        req.setPlateNumber("29B11111");
+        req.setPassengerCapacity(0);
+        assertThatThrownBy(() -> vehicleService.createVehicle(companyId, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Sức chứa");
+    }
+
+    @Test
+    void updateVehicle_BUG008_blankModelOrCapacityZero_throwsBadRequest() {
+        when(vehicleRepository.findByIdAndCompanyIdForUpdate(vehicle.getId(), companyId)).thenReturn(Optional.of(vehicle));
+        UpdateVehicleRequest req = new UpdateVehicleRequest();
+        req.setVehicleModel("   ");
+
+        assertThatThrownBy(() -> vehicleService.updateVehicle(companyId, vehicle.getId(), req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Mẫu xe");
+    }
+
 }
