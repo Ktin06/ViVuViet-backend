@@ -137,4 +137,35 @@ class VehicleServiceImplTest {
                 .hasMessageContaining("Mẫu xe");
     }
 
+    @Test
+    void deleteVehicle_whenAssignedToActiveTrips_throwsConflict() {
+        when(vehicleRepository.findByIdAndCompanyIdForUpdate(vehicle.getId(), companyId)).thenReturn(Optional.of(vehicle));
+        when(vehicleAssignmentRepository.existsByVehicleId(vehicle.getId())).thenReturn(true);
+
+        assertThatThrownBy(() -> vehicleService.deleteVehicle(companyId, vehicle.getId()))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("phân công chuyến");
+    }
+
+    @Test
+    void configureSeats_duplicateSeatCode_throwsBadRequest() {
+        ConfigureVehicleSeatsRequest.SeatItem s1 = new ConfigureVehicleSeatsRequest.SeatItem();
+        s1.setSeatCode("a1");
+        s1.setRowNo(1);
+        s1.setColumnNo(1);
+        ConfigureVehicleSeatsRequest.SeatItem s2 = new ConfigureVehicleSeatsRequest.SeatItem();
+        s2.setSeatCode("A1");
+        s2.setRowNo(1);
+        s2.setColumnNo(2);
+
+        ConfigureVehicleSeatsRequest req = new ConfigureVehicleSeatsRequest();
+        req.setSeats(List.of(s1, s2));
+
+        when(vehicleRepository.findByIdAndCompanyIdForUpdate(vehicle.getId(), companyId)).thenReturn(Optional.of(vehicle));
+
+        assertThatThrownBy(() -> vehicleService.configureSeats(companyId, vehicle.getId(), req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Trùng mã ghế");
+    }
+
 }
