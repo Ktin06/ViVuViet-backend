@@ -168,4 +168,49 @@ class VehicleServiceImplTest {
                 .hasMessageContaining("Trùng mã ghế");
     }
 
+    @Test
+    void configureSeats_retiredVehicle_throwsConflict() {
+        vehicle.setStatus(VehicleStatus.RETIRED);
+        ConfigureVehicleSeatsRequest.SeatItem s1 = new ConfigureVehicleSeatsRequest.SeatItem();
+        s1.setSeatCode("A1");
+        s1.setRowNo(1);
+        s1.setColumnNo(1);
+        ConfigureVehicleSeatsRequest req = new ConfigureVehicleSeatsRequest();
+        req.setSeats(List.of(s1));
+
+        when(vehicleRepository.findByIdAndCompanyIdForUpdate(vehicle.getId(), companyId)).thenReturn(Optional.of(vehicle));
+
+        assertThatThrownBy(() -> vehicleService.configureSeats(companyId, vehicle.getId(), req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("ngừng hoạt động");
+    }
+
+    @Test
+    void configureSeats_validLayout_replacesSeatsAndReturnsLayout() {
+        ConfigureVehicleSeatsRequest.SeatItem s1 = new ConfigureVehicleSeatsRequest.SeatItem();
+        s1.setSeatCode("a1");
+        s1.setRowNo(1);
+        s1.setColumnNo(1);
+        ConfigureVehicleSeatsRequest req = new ConfigureVehicleSeatsRequest();
+        req.setLayoutName("Standard");
+        req.setSeats(List.of(s1));
+
+        SeatLayout layout = new SeatLayout();
+        layout.setId(UUID.randomUUID());
+        layout.setVehicle(vehicle);
+        layout.setName("Standard");
+
+        when(vehicleRepository.findByIdAndCompanyIdForUpdate(vehicle.getId(), companyId)).thenReturn(Optional.of(vehicle));
+        when(seatLayoutRepository.findByVehicleId(vehicle.getId())).thenReturn(Optional.of(layout));
+        when(seatLayoutRepository.saveAndFlush(any(SeatLayout.class))).thenReturn(layout);
+        when(seatLayoutSeatRepository.saveAllAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        VehicleSeatLayoutResponse res = vehicleService.configureSeats(companyId, vehicle.getId(), req);
+
+        assertThat(res.getName()).isEqualTo("Standard");
+        assertThat(res.getSeats()).hasSize(1);
+        assertThat(res.getSeats().get(0).getSeatCode()).isEqualTo("A1");
+        verify(seatLayoutSeatRepository).deleteAllBySeatLayoutId(layout.getId());
+    }
+
 }
