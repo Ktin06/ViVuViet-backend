@@ -171,4 +171,55 @@ class DriverServiceImplTest {
         verify(eventPublisher).publishEvent(any(Object.class));
     }
 
+    @Test
+    void updateTripStatus_startWithoutAccepting_throwsConflict() {
+        UpdateTripStatusRequest req = new UpdateTripStatusRequest();
+        req.setStatus(TripStatus.IN_PROGRESS);
+
+        when(driverProfileRepository.findActiveByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(driverAssignmentRepository.findActiveForDriverAndTrip(profile.getId(), trip.getId()))
+                .thenReturn(Optional.of(assignment));
+
+        assertThatThrownBy(() -> driverService.updateTripStatus(user, trip.getId(), req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("xác nhận");
+    }
+
+    @Test
+    void collectPayment_validTicket_recordsCollection() {
+        assignment.setAssignmentStatus(DriverAssignmentStatus.ACCEPTED);
+        Booking booking = new Booking();
+        booking.setId(UUID.randomUUID());
+        booking.setTrip(trip);
+        booking.setStatus(BookingStatus.CONFIRMED);
+
+        TripSeat seat = new TripSeat();
+        seat.setId(UUID.randomUUID());
+        seat.setSeatCode("A1");
+        seat.setRowNo(1);
+        seat.setColumnNo(1);
+
+        Ticket ticket = new Ticket();
+        ticket.setId(UUID.randomUUID());
+        ticket.setBooking(booking);
+        ticket.setTripSeat(seat);
+        ticket.setFareAmount(150_000L);
+        ticket.setStatus(TicketStatus.CONFIRMED);
+        ticket.setPassengerTripStatus(PassengerTripStatus.PICKED_UP);
+
+        CollectPaymentRequest req = new CollectPaymentRequest();
+        req.setCollectedAmount(150_000L);
+
+        when(driverProfileRepository.findActiveByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(driverAssignmentRepository.findActiveForDriverAndTrip(profile.getId(), trip.getId()))
+                .thenReturn(Optional.of(assignment));
+        when(ticketRepository.findByIdAndTripId(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
+        when(ticketCollectionRepository.findById(ticket.getId())).thenReturn(Optional.empty());
+        when(ticketCollectionRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var res = driverService.collectPayment(user, trip.getId(), ticket.getId(), req);
+        assertThat(res.getCollectedAmount()).isEqualTo(150_000L);
+        assertThat(res.getPaymentCollected()).isTrue();
+    }
+
 }
