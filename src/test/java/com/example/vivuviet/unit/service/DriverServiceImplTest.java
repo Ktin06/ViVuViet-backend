@@ -134,4 +134,25 @@ class DriverServiceImplTest {
                 .hasMessageContaining("giấy phép lái xe");
     }
 
+    @Test
+    void updateMyDriverProfile_employeeCode_updatesSuccessfully() {
+        UpdateDriverProfileRequest req = new UpdateDriverProfileRequest();
+        req.setEmployeeCode(" TX-88 ");
+        when(driverProfileRepository.findActiveByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(companyDriverService.toDriverResponse(profile, 0L))
+                .thenReturn(CompanyDriverResponse.builder().employeeCode("TX-88").build());
+
+        CompanyDriverResponse res = driverService.updateMyDriverProfile(user, req);
+        assertThat(res.getEmployeeCode()).isEqualTo("TX-88");
+        assertThat(profile.getEmployeeCode()).isEqualTo("TX-88");
+    }
+
+    @Test
+    void listMyDriverTrips_BUG011_fromAfterTo_throwsBadRequest() {
+        assertThatThrownBy(() -> driverService.listMyDriverTrips(
+                user, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 1), null))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Ngày bắt đầu");
+    }
+
 }
