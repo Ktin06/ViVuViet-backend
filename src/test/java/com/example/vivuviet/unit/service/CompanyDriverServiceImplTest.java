@@ -177,4 +177,27 @@ class CompanyDriverServiceImplTest {
         assertThat(res.getFullName()).isEqualTo("Tai Xe Moi");
     }
 
+    @Test
+    void resetPassword_encodesNewPasswordAndRevokesSessions() {
+        ResetCompanyDriverPasswordRequest req = new ResetCompanyDriverPasswordRequest();
+        req.setNote("Quen mat khau");
+        when(driverProfileRepository.findByCompanyIdAndUserId(companyId, user.getId())).thenReturn(Optional.of(profile));
+        when(passwordEncoder.encode(anyString())).thenReturn("new-hash");
+
+        CompanyDriverCredentialResponse res = companyDriverService.resetPassword(companyId, user.getId(), req);
+
+        assertThat(res.getTemporaryPassword()).isNotBlank();
+        verify(authSessionRepository).revokeAllByUserId(eq(user.getId()), any());
+    }
+
+    @Test
+    void listDrivers_returnsPagedDriversWithTripCounts() {
+        when(driverProfileRepository.searchByCompany(eq(companyId), eq(DriverProfileStatus.ACTIVE), eq("%tx%"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(profile)));
+        when(driverAssignmentRepository.countRecentTripsByProfiles(any(), any())).thenReturn(List.of());
+
+        PageResponse<CompanyDriverResponse> page = companyDriverService.listDrivers(companyId, "TX", CompanyDriverStatus.ACTIVE, 0, 10);
+        assertThat(page.getContent()).hasSize(1);
+        assertThat(page.getContent().get(0).getEmployeeCode()).isEqualTo("TX-01");
+    }
 }
