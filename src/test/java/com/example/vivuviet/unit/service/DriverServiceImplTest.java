@@ -155,4 +155,20 @@ class DriverServiceImplTest {
                 .hasMessageContaining("Ngày bắt đầu");
     }
 
+    @Test
+    void acceptTrip_updatesAssignmentToAcceptedAndPublishesEvent() {
+        when(driverProfileRepository.findActiveByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(driverAssignmentRepository.findActiveForDriverAndTrip(profile.getId(), trip.getId()))
+                .thenReturn(Optional.of(assignment));
+        when(driverAssignmentRepository.saveAndFlush(any())).thenReturn(assignment);
+        when(vehicleAssignmentRepository.findActiveByTripId(trip.getId())).thenReturn(Optional.empty());
+        when(ticketRepository.findAllByTripIdAndStatuses(trip.getId(), List.of(TicketStatus.CONFIRMED)))
+                .thenReturn(List.of());
+        when(tripIncidentRepository.findAllByTripIdOrderByOpenedAtDesc(trip.getId())).thenReturn(List.of());
+
+        DriverTripResponse res = driverService.acceptTrip(user, trip.getId());
+        assertThat(res.getAssignmentStatus()).isEqualTo("ACCEPTED");
+        verify(eventPublisher).publishEvent(any(Object.class));
+    }
+
 }
