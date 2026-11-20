@@ -213,4 +213,35 @@ class VehicleServiceImplTest {
         verify(seatLayoutSeatRepository).deleteAllBySeatLayoutId(layout.getId());
     }
 
+    @Test
+    void upsertDocument_expiryBeforeIssued_throwsBadRequest() {
+        VehicleDocumentRequest req = new VehicleDocumentRequest();
+        req.setDocumentNumber("DOC-1");
+        req.setIssuedOn(LocalDate.now());
+        req.setExpiresOn(LocalDate.now().minusDays(1));
+
+        when(vehicleRepository.findByIdAndCompanyId(vehicle.getId(), companyId)).thenReturn(Optional.of(vehicle));
+
+        assertThatThrownBy(() -> vehicleService.upsertDocument(companyId, vehicle.getId(), VehicleDocumentType.INSPECTION, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("hết hạn");
+    }
+
+    @Test
+    void computeDocumentStatus_returnsExpiredNotYetValidOrValid() {
+        VehicleDocument doc = new VehicleDocument();
+        doc.setId(UUID.randomUUID());
+        doc.setDocumentType(VehicleDocumentType.INSPECTION);
+        doc.setExpiresOn(LocalDate.now().minusDays(2));
+        VehicleDocumentResponse expired = vehicleService.toDocumentResponse(doc);
+        assertThat(expired.getStatus()).isEqualTo(VehicleDocumentStatus.EXPIRED);
+
+        doc.setIssuedOn(LocalDate.now().plusDays(1));
+        doc.setExpiresOn(LocalDate.now().plusDays(10));
+        assertThat(vehicleService.toDocumentResponse(doc).getStatus()).isEqualTo(VehicleDocumentStatus.NOT_YET_VALID);
+
+        doc.setIssuedOn(LocalDate.now().minusDays(10));
+        doc.setExpiresOn(LocalDate.now().plusDays(120));
+        assertThat(vehicleService.toDocumentResponse(doc).getStatus()).isEqualTo(VehicleDocumentStatus.VALID);
+    }
 }
