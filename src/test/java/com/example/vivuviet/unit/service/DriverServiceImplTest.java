@@ -222,4 +222,14 @@ class DriverServiceImplTest {
         assertThat(res.getPaymentCollected()).isTrue();
     }
 
+    @Test
+    void getMyDriverVehicle_noRecentAssignments_returnsEmptyOverview() {
+        when(driverProfileRepository.findActiveByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(driverAssignmentRepository.findRecentTripsByDriverProfileId(eq(profile.getId()), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        var res = driverService.getMyDriverVehicle(user);
+        assertThat(res.getVehicle()).isNull();
+        assertThat(res.getRecentTrips()).isEmpty();
+    }
 }
