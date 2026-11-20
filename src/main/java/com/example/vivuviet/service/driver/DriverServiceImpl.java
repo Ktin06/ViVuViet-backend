@@ -103,6 +103,9 @@ public class DriverServiceImpl implements DriverService {
     @Override
     @Transactional(readOnly = true)
     public List<DriverTripResponse> listMyDriverTrips(UserAccount user, LocalDate from, LocalDate to, TripStatus status) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw ApplicationException.badRequest("Ngày bắt đầu không được lớn hơn ngày kết thúc");
+        }
         DriverProfile profile = requireActiveDriverProfile(user);
         ZoneId zoneId = ZoneId.of(profile.getMembership().getCompany().getTimezone());
         OffsetDateTime fromAt = from != null ? from.atStartOfDay(zoneId).toOffsetDateTime() : null;
