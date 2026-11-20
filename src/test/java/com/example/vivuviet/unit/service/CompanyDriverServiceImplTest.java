@@ -166,4 +166,15 @@ class CompanyDriverServiceImplTest {
         assertThat(res.getStatusNote()).isEqualTo("Tam dinh chi");
     }
 
+    @Test
+    void updateDriver_updatesFieldsSuccessfully() {
+        UpdateCompanyDriverRequest req = new UpdateCompanyDriverRequest();
+        req.setFullName("Tai Xe Moi");
+        when(driverProfileRepository.findByCompanyIdAndUserId(companyId, user.getId())).thenReturn(Optional.of(profile));
+        when(driverProfileRepository.saveAndFlush(any())).thenReturn(profile);
+
+        CompanyDriverResponse res = companyDriverService.updateDriver(companyId, user.getId(), req);
+        assertThat(res.getFullName()).isEqualTo("Tai Xe Moi");
+    }
+
 }
