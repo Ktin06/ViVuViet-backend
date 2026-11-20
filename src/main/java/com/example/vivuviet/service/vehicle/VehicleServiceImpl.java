@@ -129,6 +129,15 @@ public class VehicleServiceImpl implements VehicleService {
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy nhà xe"));
 
         String plate = normalizePlate(request.getPlateNumber());
+        if (plate.isEmpty()) {
+            throw ApplicationException.badRequest("Biển số xe không được để trống");
+        }
+        if (request.getVehicleModel() == null || request.getVehicleModel().isBlank()) {
+            throw ApplicationException.badRequest("Mẫu xe không được để trống");
+        }
+        if (request.getPassengerCapacity() == null || request.getPassengerCapacity() <= 0) {
+            throw ApplicationException.badRequest("Sức chứa hành khách phải lớn hơn 0");
+        }
         if (vehicleRepository.existsByCompanyIdAndPlateNormalized(companyId, plate)) {
             throw ApplicationException.conflict("Biển số xe đã tồn tại trong nhà xe");
         }
@@ -158,17 +167,26 @@ public class VehicleServiceImpl implements VehicleService {
         Vehicle vehicle = vehicleRepository.findByIdAndCompanyIdForUpdate(vehicleId, companyId)
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy xe"));
 
-        if (request.getPlateNumber() != null && !request.getPlateNumber().isBlank()) {
+        if (request.getPlateNumber() != null) {
             String plate = normalizePlate(request.getPlateNumber());
+            if (plate.isEmpty()) {
+                throw ApplicationException.badRequest("Biển số xe không được để trống");
+            }
             if (vehicleRepository.existsByCompanyIdAndPlateNormalizedAndIdNot(companyId, plate, vehicleId)) {
                 throw ApplicationException.conflict("Biển số xe đã tồn tại trong nhà xe");
             }
             vehicle.setPlateNormalized(plate);
         }
-        if (request.getVehicleModel() != null && !request.getVehicleModel().isBlank()) {
+        if (request.getVehicleModel() != null) {
+            if (request.getVehicleModel().isBlank()) {
+                throw ApplicationException.badRequest("Mẫu xe không được để trống");
+            }
             vehicle.setVehicleModel(request.getVehicleModel().trim());
         }
         if (request.getPassengerCapacity() != null) {
+            if (request.getPassengerCapacity() <= 0) {
+                throw ApplicationException.badRequest("Sức chứa hành khách phải lớn hơn 0");
+            }
             vehicle.setPassengerCapacity(request.getPassengerCapacity());
         }
         if (request.getVehicleType() != null) {
