@@ -150,4 +150,20 @@ class CompanyDriverServiceImplTest {
                 .hasMessageContaining("giấy phép lái xe");
     }
 
+    @Test
+    void updateDriverStatus_locked_suspendsProfile() {
+        UpdateCompanyDriverStatusRequest req = new UpdateCompanyDriverStatusRequest();
+        req.setStatus(CompanyDriverStatus.LOCKED);
+        req.setNote("Tam dinh chi");
+
+        when(driverProfileRepository.findByCompanyIdAndUserId(companyId, user.getId())).thenReturn(Optional.of(profile));
+        when(driverProfileRepository.saveAndFlush(any())).thenReturn(profile);
+
+        CompanyDriverResponse res = companyDriverService.updateDriverStatus(companyId, user.getId(), req);
+
+        assertThat(res.getStatus()).isEqualTo(CompanyDriverStatus.LOCKED);
+        assertThat(profile.getStatus()).isEqualTo(DriverProfileStatus.SUSPENDED);
+        assertThat(res.getStatusNote()).isEqualTo("Tam dinh chi");
+    }
+
 }
