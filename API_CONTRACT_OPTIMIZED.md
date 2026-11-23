@@ -162,6 +162,89 @@ Cả 2 repo Frontend (`Design/nmcnpm` và `nmcnpm-admin`) đều đang dùng chu
 
 ---
 
+### B2. Quản lý Chuyến (`/chuyen`) — **Gộp từ ~70+ API xuống 1–2 API**
+
+1. **`GET /bus-companies/{companyId}/trips`** *(Loại bỏ hoàn toàn 3 vòng lặp N+1: `useTripAssignments`, `useDriverTripStatuses`, `useTripBookingCounts`!)*
+   - **Query:** `date?`, `status?`, `routeId?`, `assignmentStatus?` (`ASSIGNED | UNASSIGNED`), `page?`, `size?`
+   - **Response (`CompanyTripSummaryResponse[]` hoặc `PageResponse`):**
+     - Thông tin chuyến: `id`, `companyId`, `companyName`, `routeId`, `routeCode`, `routeName`, `originAreaId`, `originAreaName`, `destinationAreaId`, `destinationAreaName`, `tripCode`, `departureAt`, `expectedArrivalAt`, `actualDepartureAt`, `actualArrivalAt`, `bookingCutoffAt`, `baseFareAmount`, `driverWage`, `status`, `salesStatus`, `cancelledAt`, `cancellationReason`, `cancellationDescription`, `createdAt`, `updatedAt`
+     - **Gộp sẵn phân công (`assignment | null`):** `{ vehicleId, plateNumber, vehicleModel, passengerCapacity, driverId, driverName, driverPhone, assignmentStatus, assignedAt }`
+     - **Gộp sẵn đếm ghế (`seatSummary`):** `{ totalSeats, confirmedSeats, heldSeats, bookedSeats, availableSeats, occupancyRate }`
+2. **`GET /bus-companies/{companyId}/trips/form-options`** *(Tùy chọn 1 API gọn nhẹ nạp dropdown khi mở modal Tạo/Gán chuyến, thay vì gọi riêng 3 API `routes` + `vehicles` + `drivers`)*
+   - **Response:** `{ routes: [{ id, code, name, durationMinutes, baseFareAmount }], vehicles: [{ id, plateNumber, vehicleModel, passengerCapacity, hasSeatLayout }], drivers: [{ driverId, fullName, licenseClass }] }`
+3. **`GET /bus-companies/{companyId}/trips/{tripId}`** *(Mở ngăn chi tiết chuyến — **1 API**)*
+   - **Response (`TripDetailResponse`):** `TripResponse` + `timezone`, `currency`, `seats` (`TripSeatSummary`), `assignment` (`TripDetailAssignment`), `ticketCount`, `activeTicketCount`, `passengers[]` (`TripDetailPassenger`), `history[]` (`TripDetailHistoryItem`), `historyComplete`, `actions` (`canEdit, canAssign, canPublish, canCancel`).
+4. **Các API thao tác ghi (1 API / thao tác):**
+   - `POST .../trips` — Request: `routeId`, `tripCode`, `departureAt`, `expectedArrivalAt`, `bookingCutoffAt?`, `driverWage?`, `fareAmount?`
+   - `PATCH .../trips/{tripId}` — Request: `tripCode?`, `departureAt?`, `expectedArrivalAt?`, `bookingCutoffAt?`, `fareAmount?`
+   - `PUT .../trips/{tripId}/assignment` — Request: `vehicleId`, `driverId`
+   - `POST .../trips/{tripId}/publish`
+   - `POST .../trips/{tripId}/cancel` — Request: `reason`, `description?`
+   - `DELETE .../trips/{tripId}`
+
+---
+
+### B3. Quản lý Đơn đặt (`/don-dat`) — **Gộp từ 3 API xuống 1 API**
+
+1. **`GET /bus-companies/{companyId}/bookings`** *(Gộp `list-bookings` + `status-counts` + `statistics` thành **1 API**!)*
+   - **Query:** `viewStatus?`, `routeId?`, `tripId?`, `customerId?`, `fromDate?`, `toDate?` *(lọc theo `createdAt`, `yyyy-MM-dd`)*, `departureFrom?`, `departureTo?` *(lọc theo `departureAt`, `yyyy-MM-dd`)*, `q?`, `page?`, `size?`
+   - **Response:**
+     ```json
+     {
+       "page": { "content": [ /* CompanyBookingSummaryResponse */ ], "page": 0, "size": 20, "totalElements": 100, "totalPages": 5, "first": true, "last": false },
+       "statusCounts": { "all": 100, "booked": 40, "pickedUp": 10, "completed": 30, "noShow": 2, "cancelled": 10, "holding": 3, "expired": 5 },
+       "statistics": { "date": "2026-12-10", "timezone": "Asia/Ho_Chi_Minh", "todayBookings": 12, "bookedTickets": 25, "totalTicketAmount": 5000000, "currency": "VND" }
+     }
+     ```
+   - **Các trường của `CompanyBookingSummaryResponse`:** `id`, `bookingCode`, `companyId`, `customerId`, `contactName`, `contactPhone`, `contactEmail`, `tripId`, `tripCode`, `tripStatus`, `departureAt`, `expectedArrivalAt`, `timezone`, `routeId`, `routeName`, `originAreaName`, `destinationAreaName`, `ticketCount`, `seatCodes[]`, `quotedTotalAmount`, `currency`, `status`, `viewStatus`, `passengerTripStatus`, `holdExpiresAt`, `createdAt`, `confirmedAt`, `cancelledAt`, `updatedAt`.
+2. **`GET /bus-companies/{companyId}/bookings/{bookingId}`** *(Mở chi tiết đơn — **1 API**)*
+   - **Response (`CompanyBookingResponse`):** Đầy đủ `trip`, `tickets[]` (gồm `paymentCollected, collectedAmount, collectedAt, collectedBy`), `assignment`, `pickupAddress`, `dropoffAddress`, `cancellationReason`, `cancelledBy`, `boardedAt`, `completedAt`, `history[]`, `historyComplete`.
+3. **`POST /bus-companies/{companyId}/bookings/{bookingId}/cancel`**
+   - **Request:** `reason` → **Response:** `CompanyBookingResponse`
+
+---
+
+### B4. Quản lý Tuyến đường (`/tuyen-duong`) — **1–2 API**
+
+1. **`GET /bus-companies/{companyId}/routes`** *(Query: `status?`, `q?` — kèm `GET /areas` cache toàn app cho modal tạo/sửa)*
+   - **Response (`RouteResponse[]`):** `id`, `companyId`, `code`, `name`, `originAreaId`, `originAreaCode`, `originAreaName`, `destinationAreaId`, `destinationAreaCode`, `destinationAreaName`, `distanceKm`, `durationMinutes`, `baseFareAmount`, `tripCount`, `status`, `createdAt`, `updatedAt`
+2. **Thao tác ghi:**
+   - `POST .../routes` — Request: `code`, `name`, `originAreaId`, `destinationAreaId`, `distanceKm`, `durationMinutes`, `baseFareAmount`
+   - `PATCH .../routes/{routeId}` — Request: `code?`, `name?`, `originAreaId?`, `destinationAreaId?`, `distanceKm?`, `durationMinutes?`, `baseFareAmount?`, `status?`
+
+---
+
+### B5. Quản lý Xe, Sơ đồ ghế & Giấy tờ xe (`/xe`) — **Gộp từ 2 API danh sách xuống 1 API; chi tiết 1 API**
+
+1. **`GET /bus-companies/{companyId}/vehicles`** *(Gộp `filtered` + `fleetQuery` thành **1 API**!)*
+   - **Query:** `q?`, `status?`
+   - **Response:**
+     ```json
+     {
+       "items": [
+         {
+           "id": "uuid", "companyId": "uuid", "plateNumber": "51B12345",
+           "vehicleModel": "...", "passengerCapacity": 16,
+           "inspectionExpiresOn": "2027-06-01", "vehicleType": "...",
+           "manufacturingYear": 2024, "fuelType": "Dầu", "color": "Trắng",
+           "seatLayoutId": "uuid|null", "status": "ACTIVE",
+           "createdAt": "ISO", "updatedAt": "ISO"
+         }
+       ],
+       "summary": { "total": 20, "active": 16, "maintenance": 3, "retired": 1, "capacities": [9, 16, 29, 45] }
+     }
+     ```
+2. **`GET /bus-companies/{companyId}/vehicles/{vehicleId}`** *(Mở chi tiết xe — gộp `vehicle` + `seats` + `documents` thành **1 API**!)*
+   - **Response:** `VehicleResponse` + `seatLayout: { seatLayoutId, name, seats: [{ id, seatCode, rowNo, columnNo }] } | null` + `documents: [{ id, type, documentNumber, issuer, description, issuedOn, expiresOn, status, updatedAt }]`.
+3. **Thao tác ghi (1 API / thao tác):**
+   - `POST .../vehicles` — Request: `plateNumber`, `vehicleModel`, `passengerCapacity`, `inspectionExpiresOn?`, `vehicleType?`, `manufacturingYear?`, `fuelType?`, `color?`
+   - `PATCH .../vehicles/{vehicleId}` — Request: các trường trên (tùy chọn) + `status?`
+   - `DELETE .../vehicles/{vehicleId}`
+   - `PUT .../vehicles/{vehicleId}/seats` — Request: `name`, `seats: [{ seatCode, rowNo, columnNo }]`
+   - `PUT .../vehicles/{vehicleId}/documents/{type}` — `type ∈ {REGISTRATION, INSPECTION, LIABILITY_INSURANCE, PHYSICAL_DAMAGE_INSURANCE}`; Request: `documentNumber`, `issuer`, `description`, `issuedOn`, `expiresOn`
+
+---
+
 ### B6. Quản lý Tài xế (`/tai-xe`) — **1 API danh sách, 1 API chi tiết**
 
 1. **`GET /bus-companies/{companyId}/drivers`** *(Query: `search?`, `status?`, `page?`, `size?`)*
@@ -196,3 +279,85 @@ Cả 2 repo Frontend (`Design/nmcnpm` và `nmcnpm-admin`) đều đang dùng chu
 
 ---
 
+## Phần C — Frontend Tài xế (`locdz` — 6 màn hình)
+
+> Mọi endpoint của Tài xế đều dùng tiền tố `/me/driver-*` (khớp với `locdz/src/api/driver/*`).
+
+### C1. Lịch chạy (`/lich-chay`) — **1 API**
+
+1. **`GET /me/driver-trips`** *(Query tùy chọn: `from?`, `to?`, `status?`)*
+   - **Response (`DriverTripListItem[]`):**
+     ```json
+     [
+       {
+         "trip": {
+           "id": "uuid", "tripCode": "...", "status": "SCHEDULED",
+           "routeId": "uuid", "routeCode": "...", "routeName": "...",
+           "originAreaName": "...", "destinationAreaName": "...",
+           "departureAt": "ISO", "expectedArrivalAt": "ISO",
+           "actualDepartureAt": "ISO|null", "actualArrivalAt": "ISO|null",
+           "baseFareAmount": 180000
+         },
+         "vehicle": {
+           "id": "uuid", "plateNumber": "51B12345", "vehicleModel": "...",
+           "passengerCapacity": 16, "inspectionExpiresOn": "2027-06-01",
+           "vehicleType": "...", "manufacturingYear": 2024, "fuelType": "...",
+           "color": "...", "status": "ACTIVE"
+         },
+         "assignmentStatus": "ASSIGNED",
+         "passengerCount": 12
+       }
+     ]
+     ```
+2. **Thao tác nhận/từ chối/chuẩn bị chuyến (1 API / thao tác):**
+   - `POST /me/driver-trips/{tripId}/accept` → Response: `{ trip, assignmentStatus }`
+   - `POST /me/driver-trips/{tripId}/reject` — Request: `{ reason }` → Response: `{ trip, vehicle, assignmentStatus, passengerCount }`
+   - `PATCH /me/driver-trips/{tripId}/assignment-status` — Request: `{ status: "PREPARING" | "ARRIVED" }` → Response: `{ trip, assignmentStatus }`
+
+---
+
+### C2. Chi tiết chuyến (`/chuyen`) & Điều hành chuyến (`/dieu-hanh`) — **1 API mở trang + 1 API / thao tác**
+
+1. **`GET /me/driver-trips/{tripId}`**
+   - **Response (`DriverTripDetail`):** Toàn bộ trường của `DriverTripListItem` +:
+     - `acceptedAt`, `rejectionReason`, `expectedRevenue`, `distanceKm`, `durationMinutes`, `originProvince`, `destinationProvince`
+     - `passengers[]`: `{ id, ticketCode, passengerName, passengerPhone, pickupAddress, dropoffAddress, seatCode, fareAmount, paymentCollected, collectedAmount, status, passengerTripStatus, createdAt }`
+2. **Thao tác vận hành (1 API / thao tác):**
+   - `PATCH /me/driver-trips/{tripId}/status` — Request: `{ status: "IN_PROGRESS" | "COMPLETED", actualAt? }`
+   - `PATCH /me/driver-trips/{tripId}/passengers/{ticketId}/status` — Request: `{ status: "PICKED_UP" | "DROPPED_OFF" | "NO_SHOW" }` → Response: `{ id, ticketCode, status, passengerTripStatus }`
+   - `POST /me/driver-trips/{tripId}/passengers/{ticketId}/collect-payment` — Request: `{ collectedAmount }` → Response: `DriverCollectPaymentResponse` (ghi vào bảng `ticket_collections`)
+   - `POST /me/driver-trips/{tripId}/incidents` — Request: `{ type, description }` → Response: `{ id, tripId, type, description, status, openedAt }`
+     - **Lưu ý đồng bộ Enum sự cố:** FE Tài xế (`locdz`) đang gửi `type ∈ { VEHICLE_BREAKDOWN, TRAFFIC, PASSENGER_NO_SHOW, OTHER }`, trong khi Admin FE nhận `{ VEHICLE_BREAKDOWN, ACCIDENT, TRAFFIC, PASSENGER, HEALTH, OTHER }` → Backend mới cần **hỗ trợ cả `PASSENGER_NO_SHOW`** (hoặc thống nhất chung giữa 2 FE).
+
+---
+
+### C3. Xe được phân công (`/xe`) — **Gộp từ 3 API xuống 1 API**
+
+- **Endpoint tối ưu:** **`GET /me/driver-vehicle`** *(Gộp `getVehicleAPI` + `listVehicleDocumentsAPI` + `listVehicleRecentTripsAPI` thành **1 API duy nhất**!)*
+  - **Response:**
+    ```json
+    {
+      "vehicle": {
+        "id": "uuid", "companyId": "uuid", "plateNumber": "51B12345",
+        "vehicleModel": "...", "passengerCapacity": 16,
+        "inspectionExpiresOn": "2027-06-01", "vehicleType": "...",
+        "manufacturingYear": 2024, "fuelType": "...", "color": "...",
+        "status": "ACTIVE", "createdAt": "ISO", "updatedAt": "ISO"
+      },
+      "documents": [
+        { "id": "uuid", "type": "INSPECTION", "documentNumber": "...", "issuer": "...", "description": "...", "issuedOn": "yyyy-MM-dd", "expiresOn": "yyyy-MM-dd", "status": "VALID", "updatedAt": "ISO" }
+      ],
+      "recentTrips": [
+        { "trip": { "id": "uuid", "tripCode": "...", "status": "COMPLETED", "routeName": "...", "departureAt": "ISO", "expectedArrivalAt": "ISO" }, "vehicle": { "id": "uuid", "plateNumber": "51B12345" }, "assignmentStatus": "COMPLETED", "passengerCount": 14 }
+      ]
+    }
+    ```
+
+---
+
+### C4. Hồ sơ tài xế (`/ho-so`) — **1 API**
+
+1. **`GET /me/driver-profile`**
+   - **Response (`DriverProfileResponse`):** `id`, `companyId`, `companyName`, `userId`, `fullName`, `phone`, `email`, `employeeCode`, `licenseNumber`, `licenseClass`, `licenseExpiresOn`, `status`
+2. **`PATCH /me/driver-profile`**
+   - **Request:** `companyId?`, `employeeCode?` *(lưu ý: `locdz` CÓ dùng trường `employeeCode` trên màn hồ sơ tài xế → nên giữ cột `employee_code VARCHAR(50)` trên `driver_profiles` ở Backend mới)* → **Response:** `DriverProfileResponse`
