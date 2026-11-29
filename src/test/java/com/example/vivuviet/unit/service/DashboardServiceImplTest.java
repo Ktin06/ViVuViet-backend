@@ -71,4 +71,13 @@ class DashboardServiceImplTest {
                 .hasMessageContaining("Không tìm thấy");
     }
 
+    @Test
+    void getOverview_fromAfterTo_throwsBadRequest() {
+        when(busCompanyRepository.findById(companyId)).thenReturn(Optional.of(company));
+        assertThatThrownBy(() -> dashboardService.getOverview(
+                companyId, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 5), 5))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Ngày bắt đầu");
+    }
+
 }
