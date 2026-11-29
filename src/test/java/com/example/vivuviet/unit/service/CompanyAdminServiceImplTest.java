@@ -114,4 +114,17 @@ class CompanyAdminServiceImplTest {
                 .hasMessageContaining("chính mình");
     }
 
+    @Test
+    void updateAdminStatus_lastActiveAdmin_throwsConflict() {
+        UpdateCompanyAdminStatusRequest req = new UpdateCompanyAdminStatusRequest();
+        req.setStatus(CompanyMemberStatus.SUSPENDED);
+        when(companyMemberRepository.findCompanyAdminByUserId(companyId, targetMember.getUser().getId()))
+                .thenReturn(Optional.of(targetMember));
+        when(companyMemberRepository.countActiveAdmins(companyId)).thenReturn(1L);
+
+        assertThatThrownBy(() -> adminService.updateAdminStatus(companyId, targetMember.getUser().getId(), req, actor))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("ít nhất 1 quản trị viên");
+    }
+
 }
