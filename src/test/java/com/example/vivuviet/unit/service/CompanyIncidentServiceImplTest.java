@@ -106,4 +106,41 @@ class CompanyIncidentServiceImplTest {
                 .hasMessageContaining("đã được đóng");
     }
 
+    @Test
+    void startHandling_BUG010_blankPlannedAction_throwsBadRequestInsteadOfNpe() {
+        CompanyMember assignee = new CompanyMember();
+        assignee.setUser(actor);
+        assignee.setStatus(CompanyMemberStatus.ACTIVE);
+        StartIncidentHandlingRequest req = new StartIncidentHandlingRequest();
+        req.setAssignedToUserId(actor.getId());
+        req.setPlannedAction("   ");
+
+        when(tripIncidentRepository.findByIdAndTripIdAndCompanyId(incidentId, tripId, companyId))
+                .thenReturn(Optional.of(incident));
+        when(companyMemberRepository.findCompanyAdminByUserId(companyId, actor.getId()))
+                .thenReturn(Optional.of(assignee));
+
+        assertThatThrownBy(() -> incidentService.startHandling(companyId, tripId, incidentId, req, actor))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Phương án xử lý");
+    }
+
+    @Test
+    void resolveIncident_inProgress_transitionsToResolved() {
+        incident.setStatus(IncidentStatus.IN_PROGRESS);
+        ResolveIncidentRequest req = new ResolveIncidentRequest();
+        req.setActualAction("Da thay lop");
+        req.setResolutionNote("Tiep tuc hanh trinh");
+
+        when(tripIncidentRepository.findByIdAndTripIdAndCompanyId(incidentId, tripId, companyId))
+                .thenReturn(Optional.of(incident));
+        when(tripIncidentRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        TripIncidentResponse res = incidentService.resolveIncident(companyId, tripId, incidentId, req, actor);
+
+        assertThat(res.getStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(res.getResolvedById()).isEqualTo(actor.getId());
+        assertThat(res.getResolvedAt()).isNotNull();
+    }
+
 }
