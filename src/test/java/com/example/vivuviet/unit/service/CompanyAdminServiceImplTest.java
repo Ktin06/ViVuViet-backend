@@ -141,4 +141,24 @@ class CompanyAdminServiceImplTest {
         verify(authSessionRepository).revokeAllByUserId(eq(targetMember.getUser().getId()), any());
     }
 
+    @Test
+    void resetPassword_revokesSessionsAndReturnsNewPassword() {
+        when(companyMemberRepository.findCompanyAdminByUserId(companyId, targetMember.getUser().getId()))
+                .thenReturn(Optional.of(targetMember));
+        when(passwordEncoder.encode(anyString())).thenReturn("new-hash");
+
+        CompanyAdminCredentialResponse res = adminService.resetPassword(
+                companyId, targetMember.getUser().getId(), new ResetCompanyAdminPasswordRequest());
+
+        assertThat(res.getTemporaryPassword()).isNotBlank();
+        verify(authSessionRepository).revokeAllByUserId(eq(targetMember.getUser().getId()), any());
+    }
+
+    @Test
+    void listAdmins_paginatesAndCountsSummary() {
+        when(companyMemberRepository.findCompanyAdmins(companyId, null, null)).thenReturn(List.of(targetMember));
+        CompanyAdminListResponse res = adminService.listAdmins(companyId, null, null, 0, 10);
+        assertThat(res.getSummary().getTotal()).isEqualTo(1L);
+        assertThat(res.getPage().getContent()).hasSize(1);
+    }
 }
