@@ -63,4 +63,43 @@ class RevenueServiceImplTest {
                 .hasMessageContaining("Ngày bắt đầu");
     }
 
+    @Test
+    void getRevenueOverview_computesTotalsAndRouteBreakdown() {
+        when(busCompanyRepository.findById(companyId)).thenReturn(Optional.of(company));
+
+        Area o = new Area(); o.setName("HN");
+        Area d = new Area(); d.setName("HP");
+        Route r = new Route();
+        r.setId(UUID.randomUUID());
+        r.setName("HN-HP");
+        r.setOriginArea(o);
+        r.setDestinationArea(d);
+
+        Trip trip = new Trip();
+        trip.setId(UUID.randomUUID());
+        trip.setRoute(r);
+        trip.setDepartureAt(OffsetDateTime.of(2026, 12, 5, 8, 0, 0, 0, ZoneOffset.ofHours(7)));
+
+        Booking b = new Booking();
+        b.setId(UUID.randomUUID());
+        b.setTrip(trip);
+
+        Ticket t1 = new Ticket();
+        t1.setId(UUID.randomUUID());
+        t1.setBooking(b);
+        t1.setFareAmount(200_000L);
+        t1.setStatus(TicketStatus.CONFIRMED);
+
+        when(tripRepository.findCompanyTrips(any(), any(), any(), any(), any())).thenReturn(List.of(trip));
+        when(ticketRepository.findAllForCompanyTripsInRange(any(), any(), any(), any()))
+                .thenReturn(List.of(t1))
+                .thenReturn(List.of());
+        when(ticketCollectionRepository.findAllByTicketIdInWithCollector(List.of(t1.getId()))).thenReturn(List.of());
+
+        RevenueOverviewResponse res = revenueService.getRevenueOverview(
+                companyId, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 7), null, null);
+
+        assertThat(res.getReport().getTotalRevenue()).isEqualTo(200_000L);
+        assertThat(res.getByRoute()).hasSize(1);
+    }
 }
