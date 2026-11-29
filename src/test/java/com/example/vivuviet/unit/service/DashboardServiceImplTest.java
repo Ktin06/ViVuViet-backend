@@ -80,4 +80,23 @@ class DashboardServiceImplTest {
                 .hasMessageContaining("Ngày bắt đầu");
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void getOverview_emptyDataset_returnsZeroedMetricsAndAccountStats() {
+        when(busCompanyRepository.findById(companyId)).thenReturn(Optional.of(company));
+        when(tripRepository.findCompanyTrips(any(), any(), any(), any(), any())).thenReturn(List.of());
+        when(ticketRepository.findAllForCompanyTripsInRange(any(), any(), any(), any())).thenReturn(List.of());
+        when(bookingRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(tripIncidentRepository.findOpenByCompanyId(any(), any())).thenReturn(List.of());
+        when(companyMemberRepository.findCompanyAdmins(any(), any(), any())).thenReturn(List.of());
+        when(driverProfileRepository.searchByCompany(any(), any(), any(), any(Pageable.class))).thenReturn(Page.empty());
+
+        DashboardOverviewResponse res = dashboardService.getOverview(
+                companyId, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 7), 5);
+
+        assertThat(res.getSummary().getTotalTrips()).isZero();
+        assertThat(res.getSummary().getConfirmedTickets()).isZero();
+        assertThat(res.getTripPoints()).hasSize(7);
+        assertThat(res.getAccountStats()).isNotNull();
+    }
 }
