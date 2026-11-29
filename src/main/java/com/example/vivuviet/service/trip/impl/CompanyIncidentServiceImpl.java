@@ -55,6 +55,9 @@ public class CompanyIncidentServiceImpl implements CompanyIncidentService {
                 .filter(m -> m.getStatus() == CompanyMemberStatus.ACTIVE)
                 .orElseThrow(() -> ApplicationException.badRequest("Người phụ trách phải là quản trị viên đang hoạt động của nhà xe"));
 
+        if (request.getPlannedAction() == null || request.getPlannedAction().isBlank()) {
+            throw ApplicationException.badRequest("Phương án xử lý dự kiến không được để trống");
+        }
         incident.setStatus(IncidentStatus.IN_PROGRESS);
         incident.setAssignedTo(assignee.getUser());
         incident.setPlannedAction(request.getPlannedAction().trim());
@@ -78,6 +81,12 @@ public class CompanyIncidentServiceImpl implements CompanyIncidentService {
             throw ApplicationException.conflict("Sự cố đã được đóng trước đó");
         }
 
+        if (request.getActualAction() == null || request.getActualAction().isBlank()) {
+            throw ApplicationException.badRequest("Biện pháp xử lý thực tế không được để trống");
+        }
+        if (request.getResolutionNote() == null || request.getResolutionNote().isBlank()) {
+            throw ApplicationException.badRequest("Ghi chú kết quả xử lý không được để trống");
+        }
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         if (incident.getStartedAt() == null) {
             incident.setStartedAt(now);
