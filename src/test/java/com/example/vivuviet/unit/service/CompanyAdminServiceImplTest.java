@@ -127,4 +127,18 @@ class CompanyAdminServiceImplTest {
                 .hasMessageContaining("ít nhất 1 quản trị viên");
     }
 
+    @Test
+    void updateAdminStatus_withMultipleAdmins_suspendsAndRevokesSessions() {
+        UpdateCompanyAdminStatusRequest req = new UpdateCompanyAdminStatusRequest();
+        req.setStatus(CompanyMemberStatus.SUSPENDED);
+        when(companyMemberRepository.findCompanyAdminByUserId(companyId, targetMember.getUser().getId()))
+                .thenReturn(Optional.of(targetMember));
+        when(companyMemberRepository.countActiveAdmins(companyId)).thenReturn(2L);
+        when(companyMemberRepository.saveAndFlush(any())).thenReturn(targetMember);
+
+        CompanyAdminResponse res = adminService.updateAdminStatus(companyId, targetMember.getUser().getId(), req, actor);
+        assertThat(res.getStatus()).isEqualTo(CompanyMemberStatus.SUSPENDED);
+        verify(authSessionRepository).revokeAllByUserId(eq(targetMember.getUser().getId()), any());
+    }
+
 }
