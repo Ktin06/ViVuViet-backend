@@ -143,4 +143,24 @@ class CompanyIncidentServiceImplTest {
         assertThat(res.getResolvedAt()).isNotNull();
     }
 
+    @Test
+    void resolveIncident_BUG010_blankActualActionOrNote_throwsBadRequest() {
+        ResolveIncidentRequest req = new ResolveIncidentRequest();
+        req.setActualAction(null);
+        req.setResolutionNote("note");
+        when(tripIncidentRepository.findByIdAndTripIdAndCompanyId(incidentId, tripId, companyId))
+                .thenReturn(Optional.of(incident));
+
+        assertThatThrownBy(() -> incidentService.resolveIncident(companyId, tripId, incidentId, req, actor))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Biện pháp xử lý");
+    }
+
+    @Test
+    void listIncidents_mapsVietnameseTypeLabels() {
+        when(tripIncidentRepository.searchByCompany(companyId, null, null, null)).thenReturn(List.of(incident));
+        List<TripIncidentResponse> list = incidentService.listIncidents(companyId, null, null, null);
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).getTypeLabel()).isEqualTo("Hỏng xe");
+    }
 }
