@@ -83,3 +83,31 @@ sequenceDiagram
         Ctrl-->>Admin: 200 OK
     end
 ```
+
+---
+
+## SD-04: Báo cáo & Xử lý Sự cố chuyến xe (Driver → Admin)
+
+```mermaid
+sequenceDiagram
+    actor Driver as Driver App
+    actor Admin as Admin Portal
+    participant DrvCtrl as DriverController
+    participant IncCtrl as CompanyIncidentController
+    participant IncSvc as CompanyIncidentServiceImpl
+    participant DB as PostgreSQL (trip_incidents, trip_history_events)
+
+    Driver->>DrvCtrl: POST /api/v1/me/driver-trips/{tripId}/incidents
+    DrvCtrl->>DB: INSERT trip_incidents (status = 'OPEN')
+    DrvCtrl-->>Driver: 201 CREATED
+
+    Admin->>IncCtrl: POST /api/v1/bus-companies/{companyId}/trips/{tripId}/incidents/{id}/start
+    IncCtrl->>IncSvc: startHandling(companyId, tripId, id, assignedToUserId)
+    IncSvc->>DB: UPDATE trip_incidents SET status='IN_PROGRESS', handling_started_at=NOW()
+    IncSvc-->>Admin: 200 OK (TripIncidentResponse)
+
+    Admin->>IncCtrl: POST /api/v1/bus-companies/{companyId}/trips/{tripId}/incidents/{id}/resolve
+    IncCtrl->>IncSvc: resolveIncident(companyId, tripId, id, action, note)
+    IncSvc->>DB: UPDATE trip_incidents SET status='RESOLVED', resolved_at=NOW()
+    IncSvc-->>Admin: 200 OK (TripIncidentResponse)
+```
