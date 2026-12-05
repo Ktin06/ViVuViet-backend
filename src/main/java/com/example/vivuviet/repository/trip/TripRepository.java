@@ -24,9 +24,9 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             join fetch r.destinationArea
             where r.company.id = :companyId
               and (:status is null or t.status = :status)
-              and (:routeId is null or r.id = :routeId)
-              and (:fromAt is null or t.departureAt >= :fromAt)
-              and (:toAt is null or t.departureAt < :toAt)
+              and (cast(:routeId as uuid) is null or r.id = :routeId)
+              and (cast(:fromAt as OffsetDateTime) is null or t.departureAt >= :fromAt)
+              and (cast(:toAt as OffsetDateTime) is null or t.departureAt < :toAt)
             order by t.departureAt desc
             """)
     List<Trip> findCompanyTrips(
