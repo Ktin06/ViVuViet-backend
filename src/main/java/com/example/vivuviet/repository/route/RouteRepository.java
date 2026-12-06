@@ -19,7 +19,7 @@ public interface RouteRepository extends JpaRepository<Route, UUID> {
             join fetch r.company
             where r.company.id = :companyId
               and (:status is null or r.status = :status)
-              and (:pattern is null or lower(r.name) like :pattern escape '!' or lower(r.code) like :pattern escape '!')
+              and (cast(:pattern as string) is null or lower(r.name) like cast(:pattern as string) escape '!' or lower(r.code) like cast(:pattern as string) escape '!')
             order by r.createdAt desc
             """)
     List<Route> findAllByCompanyWithAreas(
