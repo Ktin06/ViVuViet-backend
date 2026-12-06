@@ -300,8 +300,13 @@ public class BookingServiceImpl implements BookingService {
 
         long confirmedToday = todayBookings.stream().filter(b -> b.getStatus() == BookingStatus.CONFIRMED).count();
         long cancelledToday = todayBookings.stream().filter(b -> b.getStatus() == BookingStatus.CANCELLED).count();
-        long confirmedTicketsToday = todayAllTickets.size();
-        long quotedRevenueToday = todayAllTickets.stream().mapToLong(Ticket::getFareAmount).sum();
+        long confirmedTicketsToday = todayAllTickets.stream()
+                .filter(t -> t.getStatus() == TicketStatus.CONFIRMED)
+                .count();
+        long quotedRevenueToday = todayAllTickets.stream()
+                .filter(t -> t.getStatus() == TicketStatus.CONFIRMED)
+                .mapToLong(Ticket::getFareAmount)
+                .sum();
         long collectedRevenueToday = todayCollections.values().stream()
                 .mapToLong(TicketCollection::getCollectedAmount)
                 .sum();
@@ -346,6 +351,7 @@ public class BookingServiceImpl implements BookingService {
                 .vehicleId(va != null ? va.getVehicle().getId() : null)
                 .plateNumber(va != null ? va.getVehicle().getPlateNormalized() : null)
                 .vehicleModel(va != null ? va.getVehicle().getVehicleModel() : null)
+                .passengerCapacity(va != null ? va.getVehicle().getPassengerCapacity() : null)
                 .driverId(da != null ? da.getDriverProfile().getMembership().getUser().getId() : null)
                 .driverName(da != null ? da.getDriverProfile().getMembership().getUser().getFullName() : null)
                 .driverPhone(da != null ? da.getDriverProfile().getMembership().getUser().getPhone() : null)
