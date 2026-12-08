@@ -5,6 +5,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Standard API response envelope returning status {@code code}, {@code message}, and {@code wsResponse}.
+ */
 @Getter
 @Setter
 @NoArgsConstructor
