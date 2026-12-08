@@ -9,6 +9,9 @@ import org.springframework.data.domain.Page;
 
 import java.util.List;
 
+/**
+ * Standard paginated response payload wrapping Spring Data {@link Page} metadata.
+ */
 @Getter
 @Setter
 @Builder

@@ -6,6 +6,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Standard request envelope wrapping client payloads under {@code wsRequest}.
+ */
 @Getter
 @Setter
 @NoArgsConstructor
