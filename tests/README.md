@@ -9,8 +9,8 @@
 
 | Tầng kiểm thử | Công cụ | Vị trí | Số lượng thực tế |
 |---|---|---|---|
-| **Unit Tests** | JUnit 5 + AssertJ + Mockito | `src/test/java/com/example/vivuviet/unit/*Test.java` | **6 file / 29 ca `@Test`** |
-| **Integration Tests** | Spring Boot Test + MockMvc + H2/PG | `src/test/java/com/example/vivuviet/*Tests.java` | **4 file / 4 suite end-to-end** (Auth, Route/Trip, Booking Concurrency, Driver, Dashboard, Admin, Incident) |
+| **Unit Tests** | JUnit 5 + AssertJ + Mockito | `src/test/java/com/example/vivuviet/unit/**/*Test.java` | **20 file / 118 ca `@Test`** (6 core/pattern suites + 14/14 `ServiceImpl` suites) |
+| **Integration Tests** | Spring Boot Test + MockMvc + H2/PG | `src/test/java/com/example/vivuviet/*Tests.java` | **7 file / 7 suite** (Auth/RBAC negative, Route/Trip/Booking edge & concurrency, Driver lifecycle, Dashboard, Admin, Incident) |
 | **Database & Docker Smoke Test** | PostgreSQL 16 + Flyway `V1..V8` + Hibernate `validate` | `compose.yaml` + `DemoDataSeeder` | **22 bảng, 5 triggers, 1 partial unique index** |
 | **Live Full-Stack E2E** | Browser E2E trên Admin / Customer / Driver FE kết nối BE thật | `localhost:8080` + `localhost:3000` | **8/8 màn hình Admin + luồng Customer & Driver** |
 
