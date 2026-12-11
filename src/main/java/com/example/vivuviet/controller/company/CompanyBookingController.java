@@ -39,14 +39,18 @@ public class CompanyBookingController {
             @RequestParam(required = false) BookingViewStatus viewStatus,
             @RequestParam(required = false) UUID routeId,
             @RequestParam(required = false) UUID tripId,
+            @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureTo,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         return BaseResponse.ok(bookingService.listCompanyBookings(
-                companyId, viewStatus, routeId, tripId, fromDate, toDate, q, page, size));
+                companyId, viewStatus, routeId, tripId, customerId,
+                fromDate, toDate, departureFrom, departureTo, q, page, size));
     }
 
     @GetMapping("/{bookingId}")

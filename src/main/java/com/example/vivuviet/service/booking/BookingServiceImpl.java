@@ -250,8 +250,9 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public CompanyBookingListResponse listCompanyBookings(
-            UUID companyId, BookingViewStatus viewStatus, UUID routeId, UUID tripId,
-            LocalDate fromDate, LocalDate toDate, String q, int page, int size) {
+            UUID companyId, BookingViewStatus viewStatus, UUID routeId, UUID tripId, UUID customerId,
+            LocalDate fromDate, LocalDate toDate, LocalDate departureFrom, LocalDate departureTo,
+            String q, int page, int size) {
         BusCompany company = busCompanyRepository.findById(companyId)
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy nhà xe"));
 
@@ -260,7 +261,8 @@ public class BookingServiceImpl implements BookingService {
         ZoneId zoneId = ZoneId.of(company.getTimezone());
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
 
-        Specification<Booking> baseSpec = buildCompanyBaseSpec(companyId, routeId, tripId, fromDate, toDate, q, zoneId);
+        Specification<Booking> baseSpec = buildCompanyBaseSpec(
+                companyId, routeId, tripId, customerId, fromDate, toDate, departureFrom, departureTo, q, zoneId);
         Specification<Booking> pageSpec = viewStatus != null
                 ? baseSpec.and(viewFilterRegistry.specificationFor(viewStatus, now))
                 : baseSpec;
@@ -436,8 +438,9 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private Specification<Booking> buildCompanyBaseSpec(
-            UUID companyId, UUID routeId, UUID tripId,
-            LocalDate fromDate, LocalDate toDate, String q, ZoneId zoneId) {
+            UUID companyId, UUID routeId, UUID tripId, UUID customerId,
+            LocalDate fromDate, LocalDate toDate, LocalDate departureFrom, LocalDate departureTo,
+            String q, ZoneId zoneId) {
         return (root, query, cb) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             Join<Booking, Trip> tripJoin = root.join("trip");
@@ -449,11 +452,20 @@ public class BookingServiceImpl implements BookingService {
             if (tripId != null) {
                 predicates.add(cb.equal(tripJoin.get("id"), tripId));
             }
+            if (customerId != null) {
+                predicates.add(cb.equal(root.get("customer").get("id"), customerId));
+            }
             if (fromDate != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), fromDate.atStartOfDay(zoneId).toOffsetDateTime()));
             }
             if (toDate != null) {
                 predicates.add(cb.lessThan(root.get("createdAt"), toDate.plusDays(1).atStartOfDay(zoneId).toOffsetDateTime()));
+            }
+            if (departureFrom != null) {
+                predicates.add(cb.greaterThanOrEqualTo(tripJoin.get("departureAt"), departureFrom.atStartOfDay(zoneId).toOffsetDateTime()));
+            }
+            if (departureTo != null) {
+                predicates.add(cb.lessThan(tripJoin.get("departureAt"), departureTo.plusDays(1).atStartOfDay(zoneId).toOffsetDateTime()));
             }
             String pattern = NormalizationUtils.toLikePattern(q);
             if (pattern != null) {

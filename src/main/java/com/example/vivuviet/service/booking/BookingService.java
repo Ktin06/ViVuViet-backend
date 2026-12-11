@@ -27,8 +27,9 @@ public interface BookingService {
     BookingResponse getCustomerBooking(UserAccount customer, UUID bookingId);
 
     CompanyBookingListResponse listCompanyBookings(
-            UUID companyId, BookingViewStatus viewStatus, UUID routeId, UUID tripId,
-            LocalDate fromDate, LocalDate toDate, String q, int page, int size);
+            UUID companyId, BookingViewStatus viewStatus, UUID routeId, UUID tripId, UUID customerId,
+            LocalDate fromDate, LocalDate toDate, LocalDate departureFrom, LocalDate departureTo,
+            String q, int page, int size);
 
     CompanyBookingDetailResponse getCompanyBookingDetail(UUID companyId, UUID bookingId);
 
