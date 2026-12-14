@@ -7,7 +7,7 @@ Backend hệ thống đặt vé & điều hành xe khách **ViVuViet**, phục v
 
 ## 1. Kiến trúc & Điểm nổi bật
 
-- **Cơ sở dữ liệu chuẩn 4NF (22 bảng):** Quản lý hoàn toàn qua **7 file Flyway Migration (`V1..V7`)** + `spring.jpa.hibernate.ddl-auto=validate`, Partial Unique Index chống đặt trùng ghế (`uk_tickets_active_seat`), và 5 PostgreSQL Trigger bảo toàn toàn vẹn nghiệp vụ (bao gồm ràng buộc **1 tài xế – 1 nhà xe duy nhất**).
+- **Cơ sở dữ liệu chuẩn 4NF (22 bảng):** Quản lý hoàn toàn qua **8 file Flyway Migration (`V1..V8`)** + `spring.jpa.hibernate.ddl-auto=validate`, Partial Unique Index chống đặt trùng ghế (`uk_tickets_active_seat`), và 5 PostgreSQL Trigger bảo toàn toàn vẹn nghiệp vụ (bao gồm ràng buộc **1 tài xế – 1 nhà xe duy nhất**).
 - **5 Design Patterns chuẩn chỉnh:**
   1. **Singleton:** Spring IoC stateless beans (`JwtService`, Services, Repositories).
   2. **MVC Architecture:** Tách lớp rõ ràng `Controller → Service → Repository → Entity`.
@@ -28,6 +28,8 @@ docker compose up --build -d
 - **Swagger UI:** `http://localhost:8080/swagger-ui.html`
 - **Health Check:** `http://localhost:8080/health`
 - **PostgreSQL 16:** `localhost:5433` (DB: `vivuviet`, User/Pass: `postgres` / `postgres`)
+
+> Xem hướng dẫn đầy đủ về biến môi trường (`env vars`), chạy local và triển khai lên **Render Web Service & Cloudflare Pages** tại [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
@@ -55,11 +57,13 @@ Bao gồm:
 - `ViVuVietApplicationTests`: Smoke test khởi động Spring Context.
 - `AuthAndTripIntegrationTests`: Luồng Sprint 1 (Register, Login 1-API, Refresh Rotation, Logout Blacklist, Route, Trip, Assign, Publish, Public Search, Observer History).
 - `Sprint2BookingDriverDashboardTests`: Luồng Sprint 2 (Vehicle + Auto Inspection Document, In-place SeatLayout, Driver Admin + 403 License Guard, **2-Thread Concurrency Double-Booking Test**, Strategy Pattern 7-tab `statusCounts`, Driver App `ViVuViet-frontend-driver` + Idempotent/Conflict `collect-payment` + `PASSENGER_NO_SHOW`, Dashboard Overview 1-API, Revenue & Reconciliation Overview 1-API).
+- `Sprint3AdminAndIncidentIntegrationTests`: Luồng Sprint 3 (Dashboard `accountStats`, CRUD Admin + Anti-Lockout + bảo vệ Admin cuối, xử lý sự cố `V8` theo vòng đời `OPEN → IN_PROGRESS → RESOLVED`).
 
 ---
 
 ## 5. Tài liệu kỹ thuật trong Repo
 
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Hướng dẫn triển khai đầy đủ (Docker Compose, Env Vars, Render Free Tier & 3 Frontend Cloudflare Pages)
 - [API_CONTRACT_OPTIMIZED.md](API_CONTRACT_OPTIMIZED.md) — Đặc tả API tối ưu cho 3 Frontend
 - [CODING_CONVENTIONS.md](CODING_CONVENTIONS.md) — Quy tắc code & Convention Backend
 - [BACKEND_FEATURES_AND_BUSINESS_RULES.md](BACKEND_FEATURES_AND_BUSINESS_RULES.md) — Tổng hợp tính năng & Business Rules
