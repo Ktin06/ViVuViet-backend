@@ -1,5 +1,6 @@
-# Feature 5: Tích hợp, Dữ liệu Mẫu & Demo Sprint 1
+# Integration (`1.5`): Tích hợp, Dữ liệu Mẫu & Demo Sprint 1
 
+- **Phân loại:** Integration (Tích hợp & Demo Sprint — không có Use Case)
 - **Sprint:** Sprint 1 (Nền tảng & Quản lý danh mục)
 - **Mã công việc:** `1.5`
 - **Story Points:** 8 | **Thời gian:** 07/11 – 09/11

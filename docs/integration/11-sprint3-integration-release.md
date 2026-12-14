@@ -1,5 +1,6 @@
-# Feature 7 (Sprint 3): Tích hợp Đồng bộ 3 Frontend, Kiểm thử Toàn trình & Bàn giao Final Increment
+# Integration (`3.3`): Tích hợp Đồng bộ 3 Frontend, Kiểm thử Toàn trình & Bàn giao Final Increment
 
+- **Phân loại:** Integration (Tích hợp toàn trình & Release — không có Use Case)
 - **Sprint:** Sprint 3 (Tính năng nâng cao & Quản trị)
 - **Mã công việc:** `3.3`
 - **Phụ thuộc:** Feature 1 → Feature 8 (Sprint 1–2), Feature 5 (`3.1`) & Feature 6 (`3.2`) Sprint 3

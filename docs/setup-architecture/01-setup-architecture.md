@@ -1,5 +1,6 @@
-# Feature 1: Thiết lập Hệ thống, Hạ tầng & Khung Backend
+# Setup & Architecture (`1.1`): Thiết lập Hệ thống, Hạ tầng & Khung Backend
 
+- **Phân loại:** Setup & Architecture (Hạ tầng & Kiến trúc — không có Use Case)
 - **Sprint:** Sprint 1 (Nền tảng & Quản lý danh mục)
 - **Mã công việc:** `1.1` (`1.1.1`, `1.1.2`)
 - **Story Points:** 5 | **Thời gian:** 27/10 – 28/10

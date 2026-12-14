@@ -65,4 +65,4 @@ Bao gồm:
 - [BACKEND_FEATURES_AND_BUSINESS_RULES.md](BACKEND_FEATURES_AND_BUSINESS_RULES.md) — Tổng hợp tính năng & Business Rules
 - [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md) — Đặc tả phân cấp theo ID (`FN → UC → US → AC / BR → TC`), Happy Path / Edge Cases & Ma trận Truy xuất 2 chiều (RTM)
 - [tests/cases/functional-and-e2e.md](tests/cases/functional-and-e2e.md) — Đặc tả ca kiểm thử Unit & E2E (kèm truy xuất ngược `TC → AC → US → BR`)
-- [docs/features/README.md](docs/features/README.md) — Đặc tả chi tiết Feature theo Sprint
+- [docs/features/README.md](docs/features/README.md) — Danh mục đặc tả 3 Sprint (tách chuẩn `docs/setup-architecture/`, `docs/database/`, `docs/features/`, `docs/integration/`)
