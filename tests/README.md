@@ -20,11 +20,11 @@
 
 | Nhóm API | Public | `CUSTOMER` | `DRIVER` | `COMPANY_ADMIN` |
 |---|:---:|:---:|:---:|:---:|
-| `/api/v1/auth/*`, `/api/v1/areas`, `/api/v1/public/trips/**` | ✅ | ✅ | ✅ | ✅ |
-| `/api/v1/me/**` (profile, my-companies) | ❌ 401 | ✅ | ✅ | ✅ |
-| `/api/v1/bookings/**` (Customer đặt/hủy vé của mình) | ❌ 401 | ✅ | ✅ | ✅ |
-| `/api/v1/me/driver-trips/**`, `/api/v1/me/driver-vehicle` | ❌ 401 | ❌ 403 | ✅ | ❌ 403 |
-| `/api/v1/bus-companies/{companyId}/**` (CRUD Tuyến, Chuyến, Xe, Tài xế, Vé, Dashboard, Doanh thu, Admin, Sự cố) | ❌ 401 | ❌ 403 | ❌ 403 | ✅ *(đúng `companyId`)* |
+| `/auth/*`, `/areas`, `/trips/**` | ✅ | ✅ | ✅ | ✅ |
+| `/me/**` (`profile`, `companies`) | ❌ 401 | ✅ | ✅ | ✅ |
+| `/me/bookings/**` (Customer đặt/xác nhận/hủy vé của mình) | ❌ 401 | ✅ | ✅ | ✅ |
+| `/me/driver-trips/**`, `/me/driver-vehicle`, `/me/driver-profile` | ❌ 401 | ❌ 403 | ✅ | ❌ 403 |
+| `/bus-companies/{companyId}/**` (CRUD Tuyến, Chuyến, Xe, Tài xế, Đơn đặt, Khách hàng, Dashboard, Doanh thu, Admin, Sự cố) | ❌ 401 | ❌ 403 | ❌ 403 | ✅ *(đúng `companyId`)* |
 
 ---
 
@@ -32,3 +32,17 @@
 1. **Unit Test Fixtures:** Dữ liệu cô lập trong bộ nhớ (không chạm DB), không chứa PII thật.
 2. **Integration Test Profile (`application-test.properties`):** Tự sinh mới dữ liệu sạch cho mỗi suite, kiểm chứng cả 2-thread concurrency đặt cùng 1 ghế.
 3. **Demo Seeder (`DemoDataSeeder.java`):** Bật qua biến môi trường `APP_SEED_DEMO_DATA=true`, nạp sẵn 1 nhà xe mẫu, 6 khu vực, tuyến đường, xe, sơ đồ ghế, tài xế, chuyến xe, đơn đặt vé mẫu và tài khoản test cho 3 vai trò (`admin@vivuviet.vn`, `driver1@vivuviet.vn`, `customer1@vivuviet.vn`).
+
+---
+
+## 5. Danh mục Tài liệu Đặc tả & Báo cáo Kiểm thử
+
+| Loại tài liệu | Phân hệ / Phạm vi | Đường dẫn |
+|---|---|---|
+| **Tổng hợp Ca kiểm thử & E2E** | Toàn hệ thống (27 suites / 125 `@Test`) | [cases/functional-and-e2e.md](cases/functional-and-e2e.md) |
+| **Đặc tả Test `FN-01`** | Xác thực, Phân quyền & Hồ sơ (`UC-01..03`) | [cases/fn-01-auth-profile.md](cases/fn-01-auth-profile.md) |
+| **Đặc tả Test `FN-02`** | Tìm kiếm Chuyến & Đặt vé Khách hàng (`UC-04..07`) | [cases/fn-02-search-booking.md](cases/fn-02-search-booking.md) |
+| **Đặc tả Test `FN-03`** | Tác nghiệp Tài xế (`UC-08..11`) | [cases/fn-03-driver-operations.md](cases/fn-03-driver-operations.md) |
+| **Đặc tả Test `FN-04`** | Quản trị & Điều hành Nhà xe (`UC-12..18`) | [cases/fn-04-company-admin.md](cases/fn-04-company-admin.md) |
+| **Báo cáo thực thi** | Kết quả Surefire 125/125 PASS & Live E2E | [report/execution-report.md](report/execution-report.md) |
+| **Báo cáo lỗi** | `BUG-001` – `BUG-011` (Fixed & Verified) | [report/bug-report.md](report/bug-report.md) |

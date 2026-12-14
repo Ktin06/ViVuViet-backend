@@ -1,26 +1,56 @@
-# Đặc Tả Ca Kiểm Thử Chức Năng & Kịch Bản End-to-End
+# Tổng Hợp Ca Kiểm Thử Chức Năng & Kịch Bản End-to-End (ViVuViet Backend)
 
-> **Truy xuất 2 chiều (`TC → AC → US → BR/BS`):** Toàn bộ mã `AC`, `US`, `UC`, `BR (BS)` dưới đây ánh xạ trực tiếp tới [docs/REQUIREMENTS_TRACEABILITY.md](../../docs/REQUIREMENTS_TRACEABILITY.md).
-
-## 1. Danh mục Ca kiểm thử Chức năng (Functional & Unit Test Cases)
-
-| Mã TC | Phân hệ | Mô tả kiểm thử | Truy xuất ngược (`AC` → `US` → `BR/BS`) | Lớp kiểm thử tự động | Trạng thái |
-|---|---|---|---|---|---|
-| `TC-UT-01..07` | Utils | Chuẩn hóa SĐT, Email, Code, Biển số, `trimToNull`, escape SQL LIKE wildcard (`!`, `%`, `_`), hash SHA-256 | `AC-01.1.2`, `AC-04.1.2` → `US-01.1`, `US-04.1` → `BR-01`, `BR-06` | `NormalizationUtilsTest` (7 ca) | **PASS** |
-| `TC-UT-08..14` | Security / JWT | Từ chối secret < 32 bytes, sinh & xác thực HS256 JWT, từ chối chữ ký bị sửa/sai secret/hết hạn/rỗng/sai định dạng, sinh refresh token duy nhất | `AC-02.2.4` → `US-02.2` (`UC-02`) → `BR-03` | `JwtServiceTest` (7 ca) | **PASS** |
-| `TC-UT-15..16` | Strategy (Pricing) | Tính giá chuẩn `TripFarePricingStrategy` & phụ thu lễ +20% `HolidaySurchargeFareStrategy` | `AC-06.1.1` → `US-06.1` (`UC-06`) → `BR-10` | `FarePricingStrategyTest` (2 ca) | **PASS** |
-| `TC-UT-17..24` | Strategy (Booking) | Phân loại đúng 7 trạng thái hiển thị (`HOLDING`, `EXPIRED` cả timeout lẫn explicit, `CANCELLED`, `COMPLETED`, `PICKED_UP`, `NO_SHOW`, `BOOKED`) & tạo `Specification` | `AC-15.1.3` → `US-15.1` (`UC-15`) → `BR-24` | `BookingViewFilterRegistryTest` (8 ca) | **PASS** |
-| `TC-UT-25..26` | Observer | `TripHistoryEventListener` tự động lưu `trip_history_events` khi nhận `TripStateChangedEvent` (có timestamp & default UTC) | `AC-10.1.1`, `AC-12.1.1` → `US-10.1`, `US-12.1` → `BR-15`, `BR-20`, `BR-23` | `TripHistoryEventListenerTest` (2 ca) | **PASS** |
-| `TC-UT-27..29` | Exception | `GlobalExceptionHandler` ánh xạ đúng `ApplicationException`, `DataIntegrityViolationException` (chống trùng ghế → `409`), `AccessDeniedException` (`403`) | `AC-06.1.2`, `AC-12.1.3` → `US-06.1`, `US-12.1` → `BR-04`, `BR-09` | `GlobalExceptionHandlerTest` (3 ca) | **PASS** |
+> **Truy xuất 2 chiều (`UC → US → AC → TC` và ngược lại `TC → AC → US → BR/BS`):** Toàn bộ mã `FN`, `UC`, `US`, `AC`, `BR (BS)` và `TC` khớp 1-1 với [docs/REQUIREMENTS_TRACEABILITY.md](../../docs/REQUIREMENTS_TRACEABILITY.md) và báo cáo thực thi [tests/report/execution-report.md](../report/execution-report.md) (**27 test suites / 125 ca `@Test` — 100% PASS**).
 
 ---
 
-## 2. Kịch bản Kiểm thử Tích hợp & End-to-End (Test Scenarios)
+## 1. Danh mục Đặc tả Ca Kiểm thử theo Phân hệ (`50` ca chi tiết — 8 cột chuẩn)
 
-| Mã E2E | Kịch bản liên phân hệ | Các bước kiểm chứng chính | Truy xuất ngược (`AC` → `US` → `BR/BS`) | Lớp kiểm thử | Kết quả |
-|---|---|---|---|---|---|
-| **E2E-01** | Xác thực, RBAC & Tuyến/Chuyến (Sprint 1) | Đăng ký → Đăng nhập → Refresh token → Logout (blacklist JTI bị từ chối `401`) → Admin CRUD tuyến & chuyến → Public search chuyến theo ngày/khu vực | `AC-01.1..04.1`, `AC-12.1` → `US-01.1..04.1`, `US-12.1` → `BR-01..06`, `BR-19`, `BR-20` | `AuthAndTripIntegrationTests` | **PASS** |
-| **E2E-02** | Đặt vé, Chống Double-Booking & Hủy vé (Sprint 2) | 2 luồng đồng thời đặt cùng 1 ghế (`ExecutorService` 2 threads) → Đúng 1 luồng `201`, 1 luồng `409` → Hủy vé giải phóng ghế về `AVAILABLE` → Đặt lại thành công | `AC-05.1..07.1`, `AC-15.1` → `US-05.1..07.1`, `US-15.1` → `BR-07..12`, `BR-24` | `Sprint2BookingDriverDashboardTests` | **PASS** |
-| **E2E-03** | Quản lý Xe, Tài xế, Phân công & Driver App (Sprint 2) | Admin tạo xe + sơ đồ ghế + tài xế → Phân công chuyến → Tài xế nhận chuyến (`ACCEPTED`) → Khởi hành (`IN_PROGRESS`) → Đón khách + thu tiền mặt → Hoàn thành (`COMPLETED`) → Dashboard & Doanh thu cập nhật | `AC-08.1..10.1`, `AC-13.1..14.1`, `AC-17.1` → `US-08.1..10.1`, `US-13.1..14.1`, `US-17.1` → `BR-13..17`, `BR-21..23`, `BR-26` | `Sprint2BookingDriverDashboardTests` | **PASS** |
-| **E2E-04** | Quản lý Tài khoản Admin & Anti-Lockout (Sprint 3) | Admin tạo Admin mới → Đăng nhập bằng mật khẩu tạm → Reset mật khẩu (thu hồi session cũ) → Khóa Admin phụ thành công → Từ chối tự khóa chính mình / khóa Admin hoạt động cuối cùng (`409`) | `AC-17.1`, `AC-18.1` → `US-17.1`, `US-18.1` → `BR-04`, `BR-26`, `BR-27` | `Sprint3AdminAndIncidentIntegrationTests` | **PASS** |
-| **E2E-05** | Báo cáo & Xử lý Sự cố chuyến xe (Sprint 3) | Tài xế báo sự cố (`OPEN`) → Admin xem danh sách & chi tiết chuyến có `activeIncident` → Bắt đầu xử lý (`IN_PROGRESS`) → Ghi nhận kết quả (`RESOLVED`) → Dữ liệu lưu bền vững trong DB sau F5 | `AC-11.1`, `AC-16.1` → `US-11.1`, `US-16.1` → `BR-18`, `BR-25` | `Sprint3AdminAndIncidentIntegrationTests` + Live Browser E2E | **PASS** |
+| Phân hệ | Phạm vi Use Cases | Số ca chi tiết (`TC`) | Business Rules (`BR/BS`) | Tài liệu đặc tả test | Trạng thái |
+|---|---|---:|---|---|---|
+| **`FN-01`** Xác thực, Phân quyền & Hồ sơ | `UC-01` – `UC-03` | 12 (`TC-01.1.1`..`TC-03.1.2`) | `BR-01` – `BR-05` | [fn-01-auth-profile.md](fn-01-auth-profile.md) | **PASS** |
+| **`FN-02`** Tìm kiếm Chuyến & Đặt vé Khách hàng | `UC-04` – `UC-07` | 13 (`TC-04.1.1`..`TC-07.1.2`) | `BR-06` – `BR-12` | [fn-02-search-booking.md](fn-02-search-booking.md) | **PASS** |
+| **`FN-03`** Tác nghiệp Tài xế | `UC-08` – `UC-11` | 9 (`TC-08.1.1`..`TC-11.1.2`) | `BR-04`, `BR-13` – `BR-18` | [fn-03-driver-operations.md](fn-03-driver-operations.md) | **PASS** |
+| **`FN-04`** Quản trị & Điều hành Nhà xe | `UC-12` – `UC-18` | 16 (`TC-12.1.1`..`TC-18.1.2`) | `BR-01`, `BR-04`, `BR-12`, `BR-13`, `BR-19` – `BR-27` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| **TỔNG CỘNG** | **18/18 Use Cases** | **50 ca (`TC-01..TC-18`)** | **27/27 Business Rules** | **4 tài liệu chi tiết theo phân hệ** | **100% PASS** |
+
+---
+
+## 2. Danh mục Unit Test Suites Tự động (`20` suites / `118` ca `@Test`)
+
+| Mã nhóm | Test Suite (`src/test/.../unit/`) | Số ca | Phạm vi kiểm chứng | Truy xuất ngược (`TC` → `AC` → `BR/BS`) | Tài liệu đặc tả test | Trạng thái |
+|---|---|---:|---|---|---|---|
+| `UT-01` | `NormalizationUtilsTest` | 7 | Chuẩn hóa SĐT, Email, Code, Biển số, `trimToNull`, escape SQL LIKE wildcard, SHA-256 | `TC-01.1.2`, `TC-04.1.2` → `AC-01.1.2`, `AC-04.1.2` → `BR-01`, `BR-06` | [fn-01](fn-01-auth-profile.md), [fn-02](fn-02-search-booking.md) | **PASS** |
+| `UT-02` | `JwtServiceTest` | 7 | Secret ≥ 32 bytes, ký/xác thực HS256, chặn chữ ký sửa/sai secret/hết hạn/rỗng | `TC-02.2.4` → `AC-02.2.4` → `BR-03` | [fn-01-auth-profile.md](fn-01-auth-profile.md) | **PASS** |
+| `UT-03` | `FarePricingStrategyTest` | 2 | Strategy tính giá `TripFarePricingStrategy` & phụ thu lễ +20% `HolidaySurchargeFareStrategy` | `TC-06.1.1` → `AC-06.1.1` → `BR-10` | [fn-02-search-booking.md](fn-02-search-booking.md) | **PASS** |
+| `UT-04` | `BookingViewFilterRegistryTest` | 8 | 7 Strategy lọc & phân loại `BookingViewStatus` + `Specification<Booking>` | `TC-15.1.3` → `AC-15.1.3` → `BR-24` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-05` | `TripHistoryEventListenerTest` | 2 | Observer tự động lưu `trip_history_events` khi nhận `TripStateChangedEvent` | `TC-10.1.1`, `TC-12.1.1` → `AC-10.1.1`, `AC-12.1.1` → `BR-15`, `BR-20`, `BR-23` | [fn-03](fn-03-driver-operations.md), [fn-04](fn-04-company-admin.md) | **PASS** |
+| `UT-06` | `GlobalExceptionHandlerTest` | 3 | Ánh xạ `ApplicationException`, `DataIntegrityViolationException` (`409`), `AccessDeniedException` (`403`) | `TC-06.1.2`, `TC-12.1.3` → `AC-06.1.2`, `AC-12.1.3` → `BR-04`, `BR-09` | [fn-02](fn-02-search-booking.md), [fn-04](fn-04-company-admin.md) | **PASS** |
+| `UT-07` | `AuthServiceImplTest` | 11 | Đăng ký, đăng nhập, tài khoản khóa `403`, refresh rotation, logout blacklist | `TC-01.1.1..02.2.3` → `AC-01.1..02.2` → `BR-01..03` | [fn-01-auth-profile.md](fn-01-auth-profile.md) | **PASS** |
+| `UT-08` | `ProfileServiceImplTest` | 8 | Xem/cập nhật `/me/profile`, validate SĐT/email, reset `phoneVerifiedAt`, chống trùng | `TC-03.1.1..2` → `AC-03.1.1..2` → `BR-01`, `BR-05` | [fn-01-auth-profile.md](fn-01-auth-profile.md) | **PASS** |
+| `UT-09` | `AreaServiceImplTest` | 3 | Lọc khu vực `ACTIVE`, `keyword`, `parentId`, `type` | `TC-04.1.1..2` → `AC-04.1.1..2` → `BR-06` | [fn-02-search-booking.md](fn-02-search-booking.md) | **PASS** |
+| `UT-10` | `RouteServiceImplTest` | 7 | CRUD tuyến, chặn trùng khu vực/trùng code/tên trắng/giá ≤ 0 | `TC-12.1.1..2` → `AC-12.1.1..2` → `BR-19` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-11` | `TripServiceImplTest` | 10 | Tạo/sửa/xóa/publish/hủy chuyến, kiểm tra thứ tự thời gian & phân công | `TC-12.1.1..2`, `TC-14.1.1..2` → `AC-12.1`, `AC-14.1` → `BR-20`, `BR-23` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-12` | `BookingServiceImplTest` | 6 | Tạo giữ chỗ, chặn ghế bận/trùng ghế/quá hạn cutoff, hủy đơn & chặn hủy `EXPIRED` | `TC-06.1.1..3`, `TC-07.1.1..2` → `AC-06.1`, `AC-07.1` → `BR-08..12` | [fn-02-search-booking.md](fn-02-search-booking.md) | **PASS** |
+| `UT-13` | `CompanyCustomerServiceImplTest` | 4 | Danh sách & chi tiết khách hàng cô lập theo `companyId` | `TC-15.1.1..2` → `AC-15.1.1..2` → `BR-04`, `BR-24` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-14` | `VehicleServiceImplTest` | 10 | CRUD xe, biển số chuẩn hóa, auto `INSPECTION`, sơ đồ ghế tại chỗ, chặn xóa xe đã phân công | `TC-13.1.1..2` → `AC-13.1.1..2` → `BR-21` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-15` | `CompanyDriverServiceImplTest` | 6 | CRUD tài xế, chống trùng GPLX, khóa/mở khóa & reset mật khẩu thu hồi session | `TC-13.1.1..2` → `AC-13.1.1..2` → `BR-13`, `BR-22` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-16` | `DriverServiceImplTest` | 7 | Nhận/từ chối chuyến, khởi hành/hoàn thành, đón trả khách, thu tiền idempotent/conflict, lọc `from > to`, chặn sửa GPLX | `TC-08.1..11.1` → `AC-08.1..11.1` → `BR-13..18` | [fn-03-driver-operations.md](fn-03-driver-operations.md) | **PASS** |
+| `UT-17` | `DashboardServiceImplTest` | 3 | Tổng hợp 7 khối Dashboard, kỳ trước = 0 trả `null`, chặn `from > to` | `TC-17.1.1..2` → `AC-17.1.1..2` → `BR-26` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-18` | `RevenueServiceImplTest` | 2 | Báo cáo doanh thu, thực thu `ticket_collections`, đối soát `difference` & `mismatchedTrips` | `TC-17.1.1..2` → `AC-17.1.1..2` → `BR-26` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-19` | `CompanyAdminServiceImplTest` | 6 | CRUD Admin, anti-lockout (cấm tự khóa & cấm khóa Admin cuối), thu hồi session khi khóa/reset | `TC-18.1.1..2` → `AC-18.1.1..2` → `BR-01`, `BR-27` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+| `UT-20` | `CompanyIncidentServiceImplTest` | 6 | Luồng `OPEN → IN_PROGRESS → RESOLVED`, kiểm tra assignee cùng hãng, chặn chuỗi rỗng & đóng lại `RESOLVED` | `TC-16.1.1..2` → `AC-16.1.1..2` → `BR-25` | [fn-04-company-admin.md](fn-04-company-admin.md) | **PASS** |
+
+---
+
+## 3. Kịch bản Kiểm thử Tích hợp & End-to-End (`7` suites)
+
+| Mã E2E | Kịch bản liên phân hệ | Các bước kiểm chứng chính | Truy xuất ngược (`TC` → `AC` → `US` → `BR/BS`) | Tài liệu đặc tả test | Lớp kiểm thử tự động | Trạng thái |
+|---|---|---|---|---|---|---|
+| **E2E-00** | Khởi động ngữ cảnh ứng dụng | Verify Spring Context, toàn bộ Bean/Repository/Security/Hibernate config nạp sạch | Hạ tầng (`1.1`, `1.2`) | [01-setup-architecture.md](../../docs/setup-architecture/01-setup-architecture.md) | `ViVuVietApplicationTests` | **PASS** |
+| **E2E-01** | Xác thực, RBAC & Tuyến/Chuyến (Sprint 1) | Đăng ký → Đăng nhập → Refresh rotation → Logout blacklist (`401`) → CRUD tuyến & chuyến → Public search theo ngày/khu vực | `TC-01..04`, `TC-12` → `AC-01.1..04.1`, `AC-12.1` → `BR-01..06`, `BR-19`, `BR-20` | [fn-01](fn-01-auth-profile.md), [fn-02](fn-02-search-booking.md), [fn-04](fn-04-company-admin.md) | `AuthAndTripIntegrationTests` | **PASS** |
+| **E2E-02** | Đặt vé, Chống Double-Booking, Hủy vé & Driver App (Sprint 2) | 2-thread concurrency đặt cùng 1 ghế (`200` vs `409`) → Xác nhận/Hủy vé mở lại ghế → Quản lý xe/tài xế/phân công → Driver chạy chuyến, đón khách, thu tiền idempotent/conflict → Dashboard & Doanh thu | `TC-05..10`, `TC-13..15`, `TC-17` → `AC-05.1..10.1`, `AC-13.1..15.1`, `AC-17.1` → `BR-07..17`, `BR-21..24`, `BR-26` | [fn-02](fn-02-search-booking.md), [fn-03](fn-03-driver-operations.md), [fn-04](fn-04-company-admin.md) | `Sprint2BookingDriverDashboardTests` | **PASS** |
+| **E2E-03** | Quản lý Tài khoản Admin, Anti-Lockout & Sự cố (Sprint 3) | Tạo Admin mới → Login MK tạm → Reset MK thu hồi phiên → Chặn tự khóa/khóa Admin cuối (`409`) → Tài xế báo sự cố `OPEN` → Admin nhận `IN_PROGRESS` & đóng `RESOLVED` | `TC-11`, `TC-16..18` → `AC-11.1`, `AC-16.1..18.1` → `BR-04`, `BR-18`, `BR-25..27` | [fn-03](fn-03-driver-operations.md), [fn-04](fn-04-company-admin.md) | `Sprint3AdminAndIncidentIntegrationTests` | **PASS** |
+| **E2E-04** | Kiểm thử Phủ định Bảo mật & Multi-Tenant (RBAC 401/403) | Không token (`401`), JWT hết hạn/sửa chữ ký (`401`), Customer/Driver gọi API Admin (`403`), Admin hãng A gọi API hãng B (`403`) | `TC-02.2.4`, `TC-12.1.3` → `AC-02.2.4`, `AC-12.1.3` → `BR-03`, `BR-04` | [fn-01](fn-01-auth-profile.md), [fn-04](fn-04-company-admin.md) | `AuthRbacNegativeIntegrationTests` | **PASS** |
+| **E2E-05** | Kiểm thử Biên Chuyến xe & Đặt vé | Chặn tạo chuyến sai thứ tự giờ, publish thiếu xe/tài xế, đặt trùng `seatId`, đặt quá hạn cutoff, hủy đơn `EXPIRED` | `TC-06.1.3`, `TC-07.1.2`, `TC-12.1.2` → `AC-06.1.3`, `AC-07.1.2`, `AC-12.1.2` → `BR-08`, `BR-12`, `BR-20` | [fn-02](fn-02-search-booking.md), [fn-04](fn-04-company-admin.md) | `TripBookingEdgeIntegrationTests` | **PASS** |
+| **E2E-06** | Kiểm thử Vòng đời Tài xế & Sự cố | Chuyển trạng thái phân công/chuyến/hành khách hợp lệ & chặn nhảy bước, thu tiền lệch `409`, báo/xử lý/đóng sự cố và chặn đóng lại `RESOLVED` | `TC-09..11`, `TC-16` → `AC-09.1..11.1`, `AC-16.1` → `BR-14..18`, `BR-25` | [fn-03](fn-03-driver-operations.md), [fn-04](fn-04-company-admin.md) | `DriverIncidentLifecycleIntegrationTests` | **PASS** |

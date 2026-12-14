@@ -243,39 +243,41 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 
 ### 4.1. Bảng Truy xuất Xuôi (`FN → UC → US → AC → BR → TC`)
 
-| FN | UC | US | AC (Happy Path / Edge Case) | BR (BS) | TC | Lớp / Ca kiểm thử tự động |
+| FN | UC | US | AC (Happy Path / Edge Case) | BR (BS) | TC | Suite kiểm thử tự động (27 suites / 125 `@Test`) |
 |---|---|---|---|---|---|---|
-| `FN-01` | `UC-01` | `US-01.1` | `AC-01.1.1`, `AC-01.1.2`, `AC-01.1.3` | `BR-01`, `BR-02` | `TC-01.1.1..3` | `E2E-01` (`AuthAndTripIntegrationTests`), `TC-UT-01..07` (`NormalizationUtilsTest`) |
-| `FN-01` | `UC-02` | `US-02.1`, `US-02.2` | `AC-02.1.1..3`, `AC-02.2.1..4` | `BR-01`, `BR-02`, `BR-03`, `BR-04` | `TC-02.1.1..3`, `TC-02.2.1..4` | `E2E-01` (`AuthAndTripIntegrationTests`), `TC-UT-08..14` (`JwtServiceTest`) |
-| `FN-01` | `UC-03` | `US-03.1` | `AC-03.1.1`, `AC-03.1.2` | `BR-01`, `BR-05` | `TC-03.1.1..2` | `E2E-01` (`AuthAndTripIntegrationTests`) |
-| `FN-02` | `UC-04` | `US-04.1` | `AC-04.1.1..3` | `BR-06` | `TC-04.1.1..3` | `E2E-01` (`AuthAndTripIntegrationTests`), `TC-UT-06` (`NormalizationUtilsTest`) |
-| `FN-02` | `UC-05` | `US-05.1` | `AC-05.1.1`, `AC-05.1.2` | `BR-06`, `BR-07` | `TC-05.1.1..2` | `E2E-02` (`Sprint2BookingDriverDashboardTests`) |
-| `FN-02` | `UC-06` | `US-06.1`, `US-06.2` | `AC-06.1.1..3`, `AC-06.2.1..3` | `BR-07`..`BR-11` | `TC-06.1.1..3`, `TC-06.2.1..3` | `E2E-02` (`Sprint2BookingDriverDashboardTests`), `TC-UT-15..16` (`FarePricingStrategyTest`), `TC-UT-28` (`GlobalExceptionHandlerTest`) |
-| `FN-02` | `UC-07` | `US-07.1` | `AC-07.1.1`, `AC-07.1.2` | `BR-12` | `TC-07.1.1..2` | `E2E-02` (`Sprint2BookingDriverDashboardTests`) |
-| `FN-03` | `UC-08` | `US-08.1` | `AC-08.1.1`, `AC-08.1.2` | `BR-04`, `BR-13` | `TC-08.1.1..2` | `E2E-03` (`Sprint2BookingDriverDashboardTests`) |
-| `FN-03` | `UC-09` | `US-09.1` | `AC-09.1.1`, `AC-09.1.2` | `BR-14` | `TC-09.1.1..2` | `E2E-03` (`Sprint2BookingDriverDashboardTests`) |
-| `FN-03` | `UC-10` | `US-10.1` | `AC-10.1.1..3` | `BR-15`, `BR-16`, `BR-17` | `TC-10.1.1..3` | `E2E-03` (`Sprint2BookingDriverDashboardTests`), `TC-UT-25..26` (`TripHistoryEventListenerTest`) |
-| `FN-03` | `UC-11` | `US-11.1` | `AC-11.1.1`, `AC-11.1.2` | `BR-18` | `TC-11.1.1..2` | `E2E-05` (`Sprint3AdminAndIncidentIntegrationTests`) |
-| `FN-04` | `UC-12` | `US-12.1` | `AC-12.1.1..3` | `BR-04`, `BR-19`, `BR-20` | `TC-12.1.1..3` | `E2E-01` (`AuthAndTripIntegrationTests`), `TC-UT-25..26` (`TripHistoryEventListenerTest`), `TC-UT-29` (`GlobalExceptionHandlerTest`) |
-| `FN-04` | `UC-13` | `US-13.1` | `AC-13.1.1`, `AC-13.1.2` | `BR-04`, `BR-21`, `BR-22` | `TC-13.1.1..2` | `E2E-03` (`Sprint2BookingDriverDashboardTests`) |
-| `FN-04` | `UC-14` | `US-14.1` | `AC-14.1.1`, `AC-14.1.2` | `BR-04`, `BR-23` | `TC-14.1.1..2` | `E2E-03` (`Sprint2BookingDriverDashboardTests`) |
-| `FN-04` | `UC-15` | `US-15.1` | `AC-15.1.1..3` | `BR-04`, `BR-12`, `BR-24` | `TC-15.1.1..3` | `TC-UT-17..24` (`BookingViewFilterRegistryTest`), `E2E-02` (`Sprint2BookingDriverDashboardTests`) |
-| `FN-04` | `UC-16` | `US-16.1` | `AC-16.1.1`, `AC-16.1.2` | `BR-04`, `BR-25` | `TC-16.1.1..2` | `E2E-05` (`Sprint3AdminAndIncidentIntegrationTests`) |
-| `FN-04` | `UC-17` | `US-17.1` | `AC-17.1.1`, `AC-17.1.2` | `BR-04`, `BR-26` | `TC-17.1.1..2` | `E2E-03` (`Sprint2BookingDriverDashboardTests`), `E2E-04` (`Sprint3AdminAndIncidentIntegrationTests`) |
-| `FN-04` | `UC-18` | `US-18.1` | `AC-18.1.1`, `AC-18.1.2` | `BR-01`, `BR-04`, `BR-27` | `TC-18.1.1..2` | `E2E-04` (`Sprint3AdminAndIncidentIntegrationTests`) |
+| `FN-01` | `UC-01` | `US-01.1` | `AC-01.1.1`, `AC-01.1.2`, `AC-01.1.3` | `BR-01`, `BR-02` | `TC-01.1.1..3` | `UT-01` (`NormalizationUtilsTest`), `UT-07` (`AuthServiceImplTest`), `E2E-01` (`AuthAndTripIntegrationTests`) |
+| `FN-01` | `UC-02` | `US-02.1`, `US-02.2` | `AC-02.1.1..3`, `AC-02.2.1..4` | `BR-01`, `BR-02`, `BR-03`, `BR-04` | `TC-02.1.1..3`, `TC-02.2.1..4` | `UT-02` (`JwtServiceTest`), `UT-07` (`AuthServiceImplTest`), `E2E-01`, `E2E-04` (`AuthRbacNegativeIntegrationTests`) |
+| `FN-01` | `UC-03` | `US-03.1` | `AC-03.1.1`, `AC-03.1.2` | `BR-01`, `BR-05` | `TC-03.1.1..2` | `UT-08` (`ProfileServiceImplTest`), `E2E-01` (`AuthAndTripIntegrationTests`) |
+| `FN-02` | `UC-04` | `US-04.1` | `AC-04.1.1..3` | `BR-06` | `TC-04.1.1..3` | `UT-01`, `UT-09` (`AreaServiceImplTest`), `E2E-01` (`AuthAndTripIntegrationTests`) |
+| `FN-02` | `UC-05` | `US-05.1` | `AC-05.1.1`, `AC-05.1.2` | `BR-06`, `BR-07` | `TC-05.1.1..2` | `E2E-02` (`Sprint2BookingDriverDashboardTests`), `E2E-05` (`TripBookingEdgeIntegrationTests`) |
+| `FN-02` | `UC-06` | `US-06.1`, `US-06.2` | `AC-06.1.1..3`, `AC-06.2.1..3` | `BR-07`..`BR-11` | `TC-06.1.1..3`, `TC-06.2.1..3` | `UT-03` (`FarePricingStrategyTest`), `UT-06` (`GlobalExceptionHandlerTest`), `UT-12` (`BookingServiceImplTest`), `E2E-02`, `E2E-05` |
+| `FN-02` | `UC-07` | `US-07.1` | `AC-07.1.1`, `AC-07.1.2` | `BR-12` | `TC-07.1.1..2` | `UT-12` (`BookingServiceImplTest`), `E2E-02`, `E2E-05` |
+| `FN-03` | `UC-08` | `US-08.1` | `AC-08.1.1`, `AC-08.1.2` | `BR-04`, `BR-13` | `TC-08.1.1..2` | `UT-16` (`DriverServiceImplTest`), `E2E-02` (`Sprint2BookingDriverDashboardTests`) |
+| `FN-03` | `UC-09` | `US-09.1` | `AC-09.1.1`, `AC-09.1.2` | `BR-14` | `TC-09.1.1..2` | `UT-16` (`DriverServiceImplTest`), `E2E-02`, `E2E-06` (`DriverIncidentLifecycleIntegrationTests`) |
+| `FN-03` | `UC-10` | `US-10.1` | `AC-10.1.1..3` | `BR-15`, `BR-16`, `BR-17` | `TC-10.1.1..3` | `UT-05` (`TripHistoryEventListenerTest`), `UT-16` (`DriverServiceImplTest`), `E2E-02`, `E2E-06` |
+| `FN-03` | `UC-11` | `US-11.1` | `AC-11.1.1`, `AC-11.1.2` | `BR-18` | `TC-11.1.1..2` | `UT-16` (`DriverServiceImplTest`), `E2E-03` (`Sprint3AdminAndIncidentIntegrationTests`), `E2E-06` |
+| `FN-04` | `UC-12` | `US-12.1` | `AC-12.1.1..3` | `BR-04`, `BR-19`, `BR-20` | `TC-12.1.1..3` | `UT-05`, `UT-06`, `UT-10` (`RouteServiceImplTest`), `UT-11` (`TripServiceImplTest`), `E2E-01`, `E2E-04`, `E2E-05` |
+| `FN-04` | `UC-13` | `US-13.1` | `AC-13.1.1`, `AC-13.1.2` | `BR-04`, `BR-21`, `BR-22` | `TC-13.1.1..2` | `UT-14` (`VehicleServiceImplTest`), `UT-15` (`CompanyDriverServiceImplTest`), `E2E-02` |
+| `FN-04` | `UC-14` | `US-14.1` | `AC-14.1.1`, `AC-14.1.2` | `BR-04`, `BR-23` | `TC-14.1.1..2` | `UT-11` (`TripServiceImplTest`), `E2E-02` (`Sprint2BookingDriverDashboardTests`) |
+| `FN-04` | `UC-15` | `US-15.1` | `AC-15.1.1..3` | `BR-04`, `BR-12`, `BR-24` | `TC-15.1.1..3` | `UT-04` (`BookingViewFilterRegistryTest`), `UT-12`, `UT-13` (`CompanyCustomerServiceImplTest`), `E2E-02` |
+| `FN-04` | `UC-16` | `US-16.1` | `AC-16.1.1`, `AC-16.1.2` | `BR-04`, `BR-25` | `TC-16.1.1..2` | `UT-20` (`CompanyIncidentServiceImplTest`), `E2E-03`, `E2E-06` |
+| `FN-04` | `UC-17` | `US-17.1` | `AC-17.1.1`, `AC-17.1.2` | `BR-04`, `BR-26` | `TC-17.1.1..2` | `UT-17` (`DashboardServiceImplTest`), `UT-18` (`RevenueServiceImplTest`), `E2E-02`, `E2E-03` |
+| `FN-04` | `UC-18` | `US-18.1` | `AC-18.1.1`, `AC-18.1.2` | `BR-01`, `BR-04`, `BR-27` | `TC-18.1.1..2` | `UT-19` (`CompanyAdminServiceImplTest`), `E2E-03` (`Sprint3AdminAndIncidentIntegrationTests`) |
 
 ### 4.2. Bảng Truy xuất Ngược khi phát sinh lỗi (`TC → AC → US → BR/BS`)
 
-| Ca kiểm thử (`TC` / Tự động) | Khi fail → Kiểm tra `AC` | Thuộc `US` / `UC` | Quy tắc nghiệp vụ (`BR` / `BS`) | Thành phần Code chịu trách nhiệm |
-|---|---|---|---|---|
-| `TC-UT-01..07` (`TC-01.1.2`, `TC-04.1.2`) | `AC-01.1.2`, `AC-04.1.2` | `US-01.1` (`UC-01`), `US-04.1` (`UC-04`) | `BR-01`, `BR-06` | `NormalizationUtils` |
-| `TC-UT-08..14` (`TC-02.2.4`) | `AC-02.2.4` | `US-02.2` (`UC-02`) | `BR-03` | `JwtService`, `JwtAuthenticationFilter` |
-| `TC-UT-15..16` (`TC-06.1.1`) | `AC-06.1.1` | `US-06.1` (`UC-06`) | `BR-10` | `FarePricingStrategy`, `TripFarePricingStrategy` |
-| `TC-UT-17..24` (`TC-15.1.3`) | `AC-15.1.3` | `US-15.1` (`UC-15`) | `BR-24` | `BookingViewFilterRegistry`, `BookingServiceImpl` |
-| `TC-UT-25..26` (`TC-10.1.1`, `TC-12.1.1`) | `AC-10.1.1`, `AC-12.1.1` | `US-10.1` (`UC-10`), `US-12.1` (`UC-12`) | `BR-15`, `BR-20`, `BR-23` | `TripHistoryEventListener` |
-| `TC-UT-27..29` (`TC-06.1.2`, `TC-12.1.3`) | `AC-06.1.2`, `AC-12.1.3` | `US-06.1` (`UC-06`), `US-12.1` (`UC-12`) | `BR-04`, `BR-09` | `GlobalExceptionHandler` |
-| `E2E-01` (`TC-01..04`, `TC-12`) | `AC-01.1.1..3`, `AC-02.1..2`, `AC-04.1.1`, `AC-12.1.1..3` | `US-01.1`..`US-04.1`, `US-12.1` | `BR-01`..`BR-06`, `BR-19`, `BR-20` | `AuthServiceImpl`, `RouteServiceImpl`, `TripServiceImpl` |
-| `E2E-02` (`TC-05..07`, `TC-15`) | `AC-05.1.1..2`, `AC-06.1..2`, `AC-07.1.1..2`, `AC-15.1.1..2` | `US-05.1`..`US-07.1`, `US-15.1` | `BR-07`..`BR-12`, `BR-24` | `CompanyBookingController`, `BookingServiceImpl` |
-| `E2E-03` (`TC-08..10`, `TC-13..14`, `TC-17`) | `AC-08.1..10.1`, `AC-13.1..14.1`, `AC-17.1.1` | `US-08.1`..`US-10.1`, `US-13.1`, `US-14.1`, `US-17.1` | `BR-13`..`BR-17`, `BR-21`..`BR-23`, `BR-26` | `DriverServiceImpl`, `CompanyVehicleService`, `DashboardService`, `RevenueService` |
-| `E2E-04` (`TC-17..18`) | `AC-17.1.1..2`, `AC-18.1.1..2` | `US-17.1` (`UC-17`), `US-18.1` (`UC-18`) | `BR-04`, `BR-26`, `BR-27` | `CompanyAdminServiceImpl`, `DashboardServiceImpl` |
-| `E2E-05` (`TC-11`, `TC-16`) | `AC-11.1.1..2`, `AC-16.1.1..2` | `US-11.1` (`UC-11`), `US-16.1` (`UC-16`) | `BR-18`, `BR-25` | `DriverServiceImpl`, `CompanyIncidentServiceImpl` |
+| Suite kiểm thử tự động | Ca kiểm thử chi tiết (`TC`) | Khi fail → Kiểm tra `AC` | Thuộc `US` / `UC` | Quy tắc nghiệp vụ (`BR` / `BS`) | Thành phần Code chịu trách nhiệm |
+|---|---|---|---|---|---|
+| `UT-01` (`NormalizationUtilsTest`) | `TC-01.1.2`, `TC-04.1.2` | `AC-01.1.2`, `AC-04.1.2` | `US-01.1`, `US-04.1` | `BR-01`, `BR-06` | `NormalizationUtils` |
+| `UT-02` (`JwtServiceTest`) | `TC-02.2.4` | `AC-02.2.4` | `US-02.2` (`UC-02`) | `BR-03` | `JwtService`, `JwtAuthenticationFilter` |
+| `UT-03` (`FarePricingStrategyTest`) | `TC-06.1.1` | `AC-06.1.1` | `US-06.1` (`UC-06`) | `BR-10` | `FarePricingStrategy`, `TripFarePricingStrategy` |
+| `UT-04` (`BookingViewFilterRegistryTest`) | `TC-15.1.3` | `AC-15.1.3` | `US-15.1` (`UC-15`) | `BR-24` | `BookingViewFilterRegistry`, `BookingServiceImpl` |
+| `UT-05` (`TripHistoryEventListenerTest`) | `TC-10.1.1`, `TC-12.1.1` | `AC-10.1.1`, `AC-12.1.1` | `US-10.1`, `US-12.1` | `BR-15`, `BR-20`, `BR-23` | `TripHistoryEventListener` |
+| `UT-06` (`GlobalExceptionHandlerTest`) | `TC-06.1.2`, `TC-12.1.3` | `AC-06.1.2`, `AC-12.1.3` | `US-06.1`, `US-12.1` | `BR-04`, `BR-09` | `GlobalExceptionHandler` |
+| `UT-07..20` (14 `ServiceImplTest`) | `TC-01.1.1`..`TC-18.1.2` | `AC-01.1.1`..`AC-18.1.2` | `US-01.1`..`US-18.1` | `BR-01`..`BR-27` | 14 lớp `*ServiceImpl` tương ứng |
+| `E2E-01` (`AuthAndTripIntegrationTests`) | `TC-01..04`, `TC-12` | `AC-01.1..04.1`, `AC-12.1` | `US-01.1`..`US-04.1`, `US-12.1` | `BR-01..06`, `BR-19`, `BR-20` | `AuthServiceImpl`, `RouteServiceImpl`, `TripServiceImpl` |
+| `E2E-02` (`Sprint2BookingDriverDashboardTests`) | `TC-05..10`, `TC-13..15`, `TC-17` | `AC-05.1..10.1`, `AC-13.1..15.1`, `AC-17.1` | `US-05.1`..`US-10.1`, `US-13.1..15.1`, `US-17.1` | `BR-07..17`, `BR-21..24`, `BR-26` | `BookingServiceImpl`, `DriverServiceImpl`, `VehicleServiceImpl`, `DashboardServiceImpl`, `RevenueServiceImpl` |
+| `E2E-03` (`Sprint3AdminAndIncidentIntegrationTests`) | `TC-11`, `TC-16..18` | `AC-11.1`, `AC-16.1..18.1` | `US-11.1`, `US-16.1..18.1` | `BR-04`, `BR-18`, `BR-25..27` | `CompanyAdminServiceImpl`, `CompanyIncidentServiceImpl`, `DashboardServiceImpl` |
+| `E2E-04` (`AuthRbacNegativeIntegrationTests`) | `TC-02.2.4`, `TC-12.1.3` | `AC-02.2.4`, `AC-12.1.3` | `US-02.2`, `US-12.1` | `BR-03`, `BR-04` | `SecurityConfig`, `JwtAuthenticationFilter`, `CompanyAuthorization` |
+| `E2E-05` (`TripBookingEdgeIntegrationTests`) | `TC-06.1.3`, `TC-07.1.2`, `TC-12.1.2` | `AC-06.1.3`, `AC-07.1.2`, `AC-12.1.2` | `US-06.1`, `US-07.1`, `US-12.1` | `BR-08`, `BR-12`, `BR-20` | `TripServiceImpl`, `BookingServiceImpl` |
+| `E2E-06` (`DriverIncidentLifecycleIntegrationTests`) | `TC-09..11`, `TC-16` | `AC-09.1..11.1`, `AC-16.1` | `US-09.1..11.1`, `US-16.1` | `BR-14..18`, `BR-25` | `DriverServiceImpl`, `CompanyIncidentServiceImpl` |
