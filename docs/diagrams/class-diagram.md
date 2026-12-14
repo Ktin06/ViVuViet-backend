@@ -1,6 +1,6 @@
 # Class Diagram (Sơ đồ lớp — Backend)
 
-## 1. Sơ đồ lớp Domain Core & Design Patterns (Strategy + Observer)
+## 1. Sơ đồ lớp Domain Core (4NF JPA Entities)
 
 ```mermaid
 classDiagram
@@ -12,31 +12,36 @@ classDiagram
     }
 
     class UserAccount {
-        -String email
-        -String phone
-        -String passwordHash
         -String fullName
-        -UserStatus status
+        -String phone
+        -String email
+        -String passwordHash
+        -UserAccountStatus accountStatus
+        -OffsetDateTime phoneVerifiedAt
     }
 
     class BusCompany {
-        -String code
         -String name
-        -CompanyStatus status
+        -String slug
+        -String hotline
+        -String timezone
+        -BusCompanyStatus status
     }
 
     class CompanyMember {
         -BusCompany company
         -UserAccount user
-        -MemberStatus status
+        -CompanyMemberStatus status
+        -OffsetDateTime joinedAt
     }
 
     class DriverProfile {
-        -CompanyMember member
+        -CompanyMember membership
+        -String employeeCode
         -String licenseNumber
         -String licenseClass
-        -LocalDate licenseExpiresAt
-        -DriverStatus driverStatus
+        -LocalDate licenseExpiresOn
+        -DriverProfileStatus status
     }
 
     class Route {
@@ -44,62 +49,95 @@ classDiagram
         -Area originArea
         -Area destinationArea
         -String code
-        -Long baseFare
+        -String name
+        -Long baseFareAmount
         -RouteStatus status
     }
 
     class Vehicle {
         -BusCompany company
-        -SeatLayout seatLayout
-        -String plateNumber
+        -String plateNormalized
+        -String vehicleModel
         -Integer passengerCapacity
         -VehicleStatus status
     }
 
+    class SeatLayout {
+        -Vehicle vehicle
+        -String name
+    }
+
     class Trip {
-        -BusCompany company
         -Route route
         -String tripCode
-        -OffsetDateTime departureAt
-        -OffsetDateTime arrivalAt
         -Long fareAmount
+        -OffsetDateTime departureAt
+        -OffsetDateTime expectedArrivalAt
+        -OffsetDateTime bookingCutoffAt
+        -Long driverWage
         -TripStatus status
+        -TripSalesStatus salesStatus
+    }
+
+    class TripSeat {
+        -Trip trip
+        -String seatCode
+        -Integer rowNo
+        -Integer columnNo
     }
 
     class Booking {
-        -BusCompany company
         -Trip trip
         -UserAccount customer
         -String bookingCode
-        -BookingStatus bookingStatus
-        -PaymentStatus paymentStatus
-        -Long totalAmount
+        -String contactName
+        -String contactPhone
+        -BookingStatus status
+        -OffsetDateTime holdExpiresAt
+        -OffsetDateTime confirmedAt
+        -OffsetDateTime cancelledAt
     }
 
     class Ticket {
         -Booking booking
-        -Trip trip
         -TripSeat tripSeat
         -String ticketCode
-        -TicketStatus ticketStatus
-        -BoardingStatus boardingStatus
+        -String passengerName
         -Long fareAmount
+        -TicketStatus status
+        -PassengerTripStatus passengerTripStatus
+    }
+
+    class TicketCollection {
+        -UUID ticketId
+        -Ticket ticket
+        -Long collectedAmount
+        -OffsetDateTime collectedAt
+        -UserAccount collectedBy
     }
 
     class TripIncident {
         -Trip trip
         -UserAccount reportedBy
-        -UserAccount assignedTo
-        -IncidentSeverity severity
+        -IncidentType incidentType
+        -String description
         -IncidentStatus status
-        -String resolutionAction
+        -UserAccount assignedTo
+        -String plannedAction
+        -OffsetDateTime startedAt
+        -String actualAction
+        -String resolutionNote
+        -UserAccount resolvedBy
+        -OffsetDateTime resolvedAt
     }
 
     BaseEntity <|-- UserAccount
     BaseEntity <|-- BusCompany
     BaseEntity <|-- CompanyMember
+    BaseEntity <|-- DriverProfile
     BaseEntity <|-- Route
     BaseEntity <|-- Vehicle
+    BaseEntity <|-- SeatLayout
     BaseEntity <|-- Trip
     BaseEntity <|-- Booking
     BaseEntity <|-- Ticket
@@ -110,9 +148,13 @@ classDiagram
     CompanyMember "1" --> "0..1" DriverProfile
     BusCompany "1" --> "*" Route
     BusCompany "1" --> "*" Vehicle
+    Vehicle "1" --> "0..1" SeatLayout
     Route "1" --> "*" Trip
+    Trip "1" --> "*" TripSeat
     Trip "1" --> "*" Booking
     Booking "1" --> "1..*" Ticket
+    TripSeat "1" --> "*" Ticket
+    Ticket "1" --> "0..1" TicketCollection
     Trip "1" --> "*" TripIncident
 ```
 
@@ -154,29 +196,39 @@ classDiagram
 
     class BookingServiceImpl {
         -FarePricingStrategy farePricingStrategy
-        -BookingViewFilterRegistry bookingViewFilterRegistry
-        +createBooking(...) BookingResponse
+        -BookingViewFilterRegistry viewFilterRegistry
+        +createBooking(UserAccount customer, CreateBookingRequest request) BookingResponse
+        +confirmBooking(UserAccount customer, UUID bookingId) BookingResponse
         +listCompanyBookings(...) CompanyBookingListResponse
     }
 
     class TripStateChangedEvent {
-        -Trip trip
-        -UUID actorUserId
-        -String eventType
-        -String fromStatus
-        -String toStatus
-        -String note
+        <<record>>
+        +Trip trip
+        +TripHistoryEventType eventType
+        +OffsetDateTime occurredAt
+        +UserAccount actor
+        +String description
     }
 
     class TripHistoryEventListener {
-        -TripHistoryEventRepository historyRepo
+        -TripHistoryEventRepository historyEventRepository
         +onTripStateChanged(TripStateChangedEvent event) void
     }
 
     class TripServiceImpl {
         -ApplicationEventPublisher eventPublisher
         +createTrip(...) TripResponse
+        +assignTrip(...) TripResponse
+        +publishTrip(...) TripResponse
         +cancelTrip(...) TripResponse
+    }
+
+    class DriverServiceImpl {
+        -ApplicationEventPublisher eventPublisher
+        +acceptTrip(...) DriverTripResponse
+        +rejectTrip(...) DriverTripResponse
+        +updateTripStatus(...) DriverTripResponse
     }
 
     FarePricingStrategy <|.. TripFarePricingStrategy
@@ -185,5 +237,6 @@ classDiagram
     BookingServiceImpl --> BookingViewFilterRegistry
     BookingViewFilterRegistry o-- "7" BookingViewFilterStrategy
     TripServiceImpl ..> TripStateChangedEvent : publishes
+    DriverServiceImpl ..> TripStateChangedEvent : publishes
     TripHistoryEventListener ..> TripStateChangedEvent : observes
 ```

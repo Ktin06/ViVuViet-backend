@@ -1,6 +1,6 @@
 # Sequence Diagrams (Sơ đồ tuần tự — Backend)
 
-## SD-01: Xác thực JWT, Refresh Token & Logout Blacklist
+## SD-01: Xác thực JWT, Refresh Token Rotation & Logout Blacklist
 
 ```mermaid
 sequenceDiagram
@@ -10,53 +10,66 @@ sequenceDiagram
     participant JwtSvc as JwtService
     participant DB as PostgreSQL (users, auth_sessions, blacklist_tokens)
 
-    User->>AuthCtrl: POST /auth/login (email/phone, password)
-    AuthCtrl->>AuthSvc: login(request)
-    AuthSvc->>DB: findByEmailOrPhone & BCrypt.matches()
+    User->>AuthCtrl: POST /auth/login (identifier, password)
+    AuthCtrl->>AuthSvc: login(request, deviceInfo)
+    AuthSvc->>DB: findByIdentifier & BCrypt.matches() & check account_status=ACTIVE
     AuthSvc->>JwtSvc: generateAccessToken(user) + generateRefreshToken()
     AuthSvc->>DB: INSERT auth_sessions (refresh_token_hash, expires_at)
-    AuthSvc-->>AuthCtrl: TokenResponse (accessToken, refreshToken)
+    AuthSvc-->>AuthCtrl: TokenResponse (tokens + user + companies[])
     AuthCtrl-->>User: 200 OK
 
     User->>AuthCtrl: POST /auth/refresh (refreshToken)
-    AuthCtrl->>AuthSvc: refresh(request)
-    AuthSvc->>DB: Kiểm tra auth_sessions & xoay vòng token mới
+    AuthCtrl->>AuthSvc: refresh(request, deviceInfo)
+    AuthSvc->>DB: Kiểm tra auth_sessions & UPDATE revoked_at = NOW() & INSERT session mới
     AuthSvc-->>AuthCtrl: TokenResponse mới
     AuthCtrl-->>User: 200 OK
 
     User->>AuthCtrl: POST /auth/logout (Authorization: Bearer JWT, refreshToken)
-    AuthCtrl->>AuthSvc: logout(jti, refreshToken)
-    AuthSvc->>DB: INSERT blacklist_tokens (jti, expires_at)
+    AuthCtrl->>AuthSvc: logout(refreshToken, rawAccessToken)
     AuthSvc->>DB: UPDATE auth_sessions SET revoked_at = NOW()
+    AuthSvc->>DB: INSERT blacklist_tokens (token_hash, expires_at)
     AuthCtrl-->>User: 200 OK
 ```
 
 ---
 
-## SD-02: Đặt vé & Chống đặt trùng ghế (Pessimistic Lock + Strategy + Partial Index)
+## SD-02: Giữ chỗ 5 phút, Chống đặt trùng ghế & Xác nhận đặt vé (Lock + Strategy + Partial Index)
 
 ```mermaid
 sequenceDiagram
     actor Customer as Customer Web
     participant Ctrl as CustomerBookingController
     participant Svc as BookingServiceImpl
+    participant TripRepo as TripRepository
     participant Fare as FarePricingStrategy
-    participant SeatRepo as TripSeatRepository
-    participant DB as PostgreSQL (trip_seats, bookings, tickets)
+    participant DB as PostgreSQL (trips, bookings, tickets)
 
-    Customer->>Ctrl: POST /me/bookings (tripId, seatIds[], passengers[])
-    Ctrl->>Svc: createBooking(userId, request)
-    Svc->>SeatRepo: findByTripIdAndIdInForUpdate() [SELECT ... FOR UPDATE]
-    SeatRepo->>DB: Acquire Pessimistic Write Lock on requested seats
-    alt Ghế đã bị giữ / đã đặt hoặc chuyến không mở bán
-        Svc-->>Customer: 409 CONFLICT (SEAT_ALREADY_BOOKED / TRIP_NOT_BOOKABLE)
-    else Tất cả ghế AVAILABLE
+    Customer->>Ctrl: POST /me/bookings (tripId, passengers[])
+    Ctrl->>Svc: createBooking(customer, request)
+    Svc->>TripRepo: findPublishedTripByIdForUpdate(tripId) [PESSIMISTIC_WRITE]
+    TripRepo->>DB: Acquire Pessimistic Write Lock on Trip
+    Svc->>DB: expireHolds(tripId, now) -> UPDATE expired HOLDING to EXPIRED
+    Svc->>DB: Kiểm tra seatIds thuộc trip & chưa có Ticket HOLDING/CONFIRMED
+    alt Ghế đã bị giữ / đã đặt hoặc hết hạn bookingCutoffAt
+        Svc-->>Customer: 409 CONFLICT
+    else Tất cả ghế trống
         Svc->>Fare: calculateSeatFare(trip, seat)
         Fare-->>Svc: fareAmount
-        Svc->>DB: INSERT bookings & tickets (bảo vệ thêm bởi uq_tickets_active_trip_seat)
-        Svc->>DB: UPDATE trip_seats SET status = 'BOOKED'
-        Svc-->>Ctrl: BookingResponse
-        Ctrl-->>Customer: 201 CREATED
+        Svc->>DB: INSERT bookings (HOLDING, hold_expires_at = now + 5m) & tickets (bảo vệ thêm bởi uk_tickets_active_seat)
+        Svc-->>Ctrl: BookingResponse (HOLDING)
+        Ctrl-->>Customer: 200 OK
+    end
+
+    Customer->>Ctrl: POST /me/bookings/{bookingId}/confirm
+    Ctrl->>Svc: confirmBooking(customer, bookingId)
+    Svc->>DB: findByIdAndCustomerIdForUpdate [PESSIMISTIC_WRITE]
+    alt Đã quá hold_expires_at (5 phút)
+        Svc->>DB: UPDATE bookings & tickets SET status = 'EXPIRED' (noRollbackFor)
+        Svc-->>Customer: 409 CONFLICT
+    else Còn hạn HOLDING (hoặc idempotent nếu đã CONFIRMED)
+        Svc->>DB: UPDATE bookings & tickets SET status = 'CONFIRMED', confirmed_at = NOW()
+        Svc-->>Ctrl: BookingResponse (CONFIRMED)
+        Ctrl-->>Customer: 200 OK
     end
 ```
 
@@ -68,21 +81,21 @@ sequenceDiagram
 sequenceDiagram
     actor Admin as Admin Portal
     participant Ctrl as CompanyTripController
-    participant Svc as TripServiceImpl
     participant Auth as CompanyAuthorization
+    participant Svc as TripServiceImpl
     participant Pub as ApplicationEventPublisher
     participant Listener as TripHistoryEventListener
     participant DB as PostgreSQL
 
     Admin->>Ctrl: PUT /bus-companies/{companyId}/trips/{tripId}/assignment
-    Ctrl->>Auth: requireCompanyRole(ADMIN/DISPATCHER)
-    Ctrl->>Svc: assignVehicleAndDriver(companyId, tripId, request)
-    Svc->>DB: Kiểm tra trùng khung giờ xe & tài xế trong [departureAt, arrivalAt]
-    alt Trùng lịch xe hoặc tài xế
-        Svc-->>Admin: 409 CONFLICT (VEHICLE_SCHEDULE_CONFLICT / DRIVER_SCHEDULE_CONFLICT)
+    Ctrl->>Auth: isAdmin(authentication, companyId) [COMPANY_ADMIN]
+    Ctrl->>Svc: assignTrip(companyId, tripId, request, actor)
+    Svc->>DB: Kiểm tra trùng khung giờ xe & tài xế trong [departureAt, expectedArrivalAt]
+    alt Trùng lịch xe/tài xế hoặc đổi xe sai sơ đồ ghế khi đã có booking
+        Svc-->>Admin: 409 CONFLICT
     else Hợp lệ
-        Svc->>DB: Deactivate phân công cũ, INSERT trip_vehicle_assignments & trip_driver_assignments
-        Svc->>Pub: publishEvent(TripStateChangedEvent)
+        Svc->>DB: Đánh dấu phân công cũ REPLACED, INSERT trip_vehicle_assignments & trip_driver_assignments
+        Svc->>Pub: publishEvent(TripStateChangedEvent: ASSIGNED)
         Pub->>Listener: onTripStateChanged(event)
         Listener->>DB: INSERT trip_history_events
         Svc-->>Ctrl: TripResponse
@@ -99,23 +112,25 @@ sequenceDiagram
     actor Driver as Driver App
     actor Admin as Admin Portal
     participant DrvCtrl as DriverController
+    participant DrvSvc as DriverServiceImpl
     participant IncCtrl as CompanyIncidentController
     participant IncSvc as CompanyIncidentServiceImpl
-    participant DB as PostgreSQL (trip_incidents, trip_history_events)
+    participant DB as PostgreSQL (trip_incidents)
 
     Driver->>DrvCtrl: POST /me/driver-trips/{tripId}/incidents
-    DrvCtrl->>DB: INSERT trip_incidents (status = 'OPEN')
-    DrvCtrl-->>Driver: 201 CREATED
+    DrvCtrl->>DrvSvc: reportIncident(user, tripId, request)
+    DrvSvc->>DB: INSERT trip_incidents (status = 'OPEN', opened_at = NOW())
+    DrvCtrl-->>Driver: 200 OK (IncidentItem)
 
     Admin->>IncCtrl: PATCH /bus-companies/{companyId}/trips/{tripId}/incidents/{incidentId}/start
-    IncCtrl->>IncSvc: startHandling(companyId, tripId, incidentId, request)
-    IncSvc->>DB: UPDATE trip_incidents SET status='IN_PROGRESS', handling_started_at=NOW()
-    IncSvc-->>Admin: 200 OK (TripIncidentResponse)
+    IncCtrl->>IncSvc: startHandling(companyId, tripId, incidentId, request, actor)
+    IncSvc->>DB: Kiểm tra assignee là COMPANY_ADMIN ACTIVE & UPDATE status='IN_PROGRESS', assigned_to, planned_action, started_at
+    IncCtrl-->>Admin: 200 OK (TripIncidentResponse)
 
     Admin->>IncCtrl: PATCH /bus-companies/{companyId}/trips/{tripId}/incidents/{incidentId}/resolve
-    IncCtrl->>IncSvc: resolveIncident(companyId, tripId, incidentId, request)
-    IncSvc->>DB: UPDATE trip_incidents SET status='RESOLVED', resolved_at=NOW()
-    IncSvc-->>Admin: 200 OK (TripIncidentResponse)
+    IncCtrl->>IncSvc: resolveIncident(companyId, tripId, incidentId, request, actor)
+    IncSvc->>DB: UPDATE trip_incidents SET status='RESOLVED', actual_action, resolution_note, resolved_by, resolved_at
+    IncCtrl-->>Admin: 200 OK (TripIncidentResponse)
 ```
 
 ---
@@ -127,17 +142,18 @@ sequenceDiagram
     actor Customer as Customer Web
     participant Ctrl as CustomerBookingController
     participant Svc as BookingServiceImpl
-    participant DB as PostgreSQL (bookings, tickets, trip_seats)
+    participant DB as PostgreSQL (bookings, tickets)
 
     Customer->>Ctrl: POST /me/bookings/{bookingId}/cancel
-    Ctrl->>Svc: cancelBooking(userId, bookingId, request)
-    Svc->>DB: SELECT booking & kiểm tra quyền sở hữu customer_user_id
-    alt Không phải chủ đơn hoặc trạng thái không hợp lệ
-        Svc-->>Customer: 403 FORBIDDEN / 409 CONFLICT
-    else Hợp lệ (chuyến chưa khởi hành, đơn chưa hủy)
-        Svc->>DB: UPDATE bookings SET booking_status = 'CANCELLED'
-        Svc->>DB: UPDATE tickets SET ticket_status = 'CANCELLED'
-        Svc->>DB: UPDATE trip_seats SET status = 'AVAILABLE'
+    Ctrl->>Svc: cancelCustomerBooking(customer, bookingId, request)
+    Svc->>DB: findByIdAndCustomerIdForUpdate(bookingId, customerId)
+    alt Không tìm thấy đơn thuộc customer
+        Svc-->>Customer: 404 NOT FOUND
+    else Đơn đã EXPIRED
+        Svc-->>Customer: 409 CONFLICT
+    else Hợp lệ (hoặc idempotent nếu đã CANCELLED)
+        Svc->>DB: UPDATE bookings SET status = 'CANCELLED', cancelled_at, cancelled_by, cancellation_reason
+        Svc->>DB: UPDATE tickets SET status = 'CANCELLED' (ghế tự mở lại trên uk_tickets_active_seat)
         Svc-->>Ctrl: BookingResponse (CANCELLED)
         Ctrl-->>Customer: 200 OK
     end
@@ -154,34 +170,37 @@ sequenceDiagram
     participant Svc as DriverServiceImpl
     participant Pub as ApplicationEventPublisher
     participant Listener as TripHistoryEventListener
-    participant DB as PostgreSQL (trips, tickets, ticket_collections)
+    participant DB as PostgreSQL (trips, tickets, ticket_collections, trip_history_events)
 
     Driver->>Ctrl: PATCH /me/driver-trips/{tripId}/status (IN_PROGRESS)
-    Ctrl->>Svc: updateTripStatus(userId, tripId, IN_PROGRESS)
-    Svc->>DB: UPDATE trips SET status = 'IN_PROGRESS'
-    Svc->>Pub: publishEvent(TripStateChangedEvent)
+    Ctrl->>Svc: updateTripStatus(user, tripId, request)
+    Svc->>DB: UPDATE trips SET status = 'IN_PROGRESS', sales_status = 'CLOSED', actual_departure_at
+    Svc->>Pub: publishEvent(TripStateChangedEvent: STARTED)
     Pub->>Listener: INSERT trip_history_events
     Ctrl-->>Driver: 200 OK
 
-    Driver->>Ctrl: PATCH /me/driver-trips/{tripId}/passengers/{ticketId}/status (BOARDED)
-    Ctrl->>Svc: updatePassengerBoarding(userId, tripId, ticketId, BOARDED)
-    Svc->>DB: UPDATE tickets SET boarding_status = 'BOARDED'
-    Ctrl-->>Driver: 200 OK
+    Driver->>Ctrl: PATCH /me/driver-trips/{tripId}/passengers/{ticketId}/status (PICKED_UP)
+    Ctrl->>Svc: updatePassengerStatus(user, tripId, ticketId, request)
+    Svc->>DB: UPDATE tickets SET passenger_trip_status = 'PICKED_UP', boarded_at = NOW()
+    Ctrl-->>Driver: 200 OK (TicketResponse)
 
     Driver->>Ctrl: POST /me/driver-trips/{tripId}/passengers/{ticketId}/collect-payment
-    Ctrl->>Svc: collectPayment(userId, tripId, ticketId, request)
-    Svc->>DB: Kiểm tra ticket_collections hiện có (chống thu trùng)
-    alt Đã thu tiền trước đó
-        Svc-->>Driver: Trả kết quả Idempotent / 409 CONFLICT
+    Ctrl->>Svc: collectPayment(user, tripId, ticketId, request)
+    Svc->>DB: findById(ticketId) trong ticket_collections
+    alt Đã tồn tại với cùng collected_amount
+        Svc-->>Driver: 200 OK (Idempotent — trả TicketResponse hiện có)
+    else Đã tồn tại nhưng khác collected_amount
+        Svc-->>Driver: 409 CONFLICT
     else Chưa thu
-        Svc->>DB: INSERT ticket_collections & UPDATE bookings.payment_status = 'PAID'
-        Svc-->>Ctrl: TicketCollectionResponse
+        Svc->>DB: INSERT ticket_collections (ticket_id PK, collected_amount, collected_by, collected_at)
+        Svc-->>Ctrl: TicketResponse (paymentCollected = true)
         Ctrl-->>Driver: 200 OK
     end
 
     Driver->>Ctrl: PATCH /me/driver-trips/{tripId}/status (COMPLETED)
-    Ctrl->>Svc: updateTripStatus(userId, tripId, COMPLETED)
-    Svc->>DB: UPDATE trips SET status = 'COMPLETED'
-    Svc->>Pub: publishEvent(TripStateChangedEvent)
+    Ctrl->>Svc: updateTripStatus(user, tripId, request)
+    Svc->>DB: UPDATE trips SET status = 'COMPLETED', actual_arrival_at
+    Svc->>Pub: publishEvent(TripStateChangedEvent: COMPLETED)
+    Pub->>Listener: INSERT trip_history_events
     Ctrl-->>Driver: 200 OK
 ```

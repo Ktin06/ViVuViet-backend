@@ -11,11 +11,11 @@ Cơ sở dữ liệu ViVuViet được chuẩn hóa đạt chuẩn **4NF (Fourth
 | `V1__init_auth_module.sql` | Xác thực & Phiên | `users`, `auth_sessions`, `blacklist_tokens` |
 | `V2__init_company_hr_module.sql` | Nhà xe, Nhân sự & Tài xế | `bus_companies`, `company_members`, `company_member_roles`, `driver_profiles` |
 | `V3__init_area_route_module.sql` | Khu vực & Tuyến đường | `areas`, `routes` |
-| `V4__init_vehicle_seat_layout_module.sql` | Xe, Sơ đồ ghế & Giấy tờ | `vehicles`, `seat_layouts`, `seat_layout_seats`, `vehicle_documents` |
-| `V5__init_trip_operation_module.sql` | Chuyến xe, Phân công & Sự cố | `trips`, `trip_vehicle_assignments`, `trip_driver_assignments`, `trip_history_events`, `trip_incidents` |
-| `V6__init_booking_ticket_module.sql` | Đặt vé, Ghế chuyến & Thu tiền | `trip_seats`, `bookings`, `tickets`, `ticket_collections`, Partial Unique Index `uq_tickets_active_trip_seat` |
-| `V7__init_integrity_triggers.sql` | Toàn vẹn liên bảng | 5 Trigger PostgreSQL (`trg_driver_profile_check`, `trg_trip_vehicle_same_company`, `trg_trip_driver_same_company`, `trg_ticket_trip_consistency`, `trg_trip_seat_company_consistency`) |
-| `V8__extend_trip_incidents_handling.sql` | Xử lý sự cố (Sprint 3) | Mở rộng `trip_incidents`: `assigned_to_user_id`, `handled_by_name`, `resolution_action`, `resolution_note`, `handling_started_at`, `resolved_at` |
+| `V4__init_vehicle_seat_layout_module.sql` | Xe, Giấy tờ & Sơ đồ ghế | `vehicles`, `vehicle_documents`, `seat_layouts`, `seat_layout_seats` |
+| `V5__init_trip_operation_module.sql` | Chuyến xe, Phân công, Lịch sử & Sự cố | `trips`, `trip_vehicle_assignments`, `trip_driver_assignments`, `trip_history_events`, `trip_incidents` |
+| `V6__init_booking_ticket_module.sql` | Ghế chuyến, Đặt vé, Vé & Thu tiền | `trip_seats`, `bookings`, `tickets`, `ticket_collections`, Partial Unique Index `uk_tickets_active_seat` |
+| `V7__init_integrity_triggers.sql` | Toàn vẹn liên bảng | 5 Trigger PostgreSQL (`trg_tickets_same_trip`, `trg_trip_vehicle_same_company`, `trg_trip_driver_same_company`, `trg_trips_company_unique_code`, `trg_driver_profiles_single_company`) |
+| `V8__extend_trip_incidents_handling.sql` | Xử lý sự cố (Sprint 3) | Mở rộng `trip_incidents`: `assigned_to`, `planned_action`, `handling_note`, `started_at`, `actual_action`, `resolution_note`, `resolved_by` |
 
 ---
 
@@ -27,47 +27,67 @@ Cơ sở dữ liệu ViVuViet được chuẩn hóa đạt chuẩn **4NF (Fourth
 erDiagram
     users {
         uuid id PK
-        varchar email UK
-        varchar phone UK
-        varchar password_hash
         varchar full_name
-        varchar status
+        varchar phone UK
+        varchar email UK
+        varchar password_hash
+        varchar account_status
+        timestamptz phone_verified_at
+        timestamptz password_reset_at
+        varchar password_reset_note
         timestamptz created_at
+        timestamptz updated_at
     }
     auth_sessions {
         uuid id PK
         uuid user_id FK
         varchar refresh_token_hash UK
+        varchar device_info
         timestamptz expires_at
         timestamptz revoked_at
+        timestamptz created_at
     }
     blacklist_tokens {
-        varchar jti PK
+        uuid id PK
+        varchar token_hash UK
         timestamptz expires_at
+        timestamptz created_at
     }
     bus_companies {
         uuid id PK
-        varchar code UK
         varchar name
+        varchar slug UK
+        varchar hotline
+        varchar timezone
         varchar status
+        timestamptz created_at
+        timestamptz updated_at
     }
     company_members {
         uuid id PK
         uuid company_id FK
         uuid user_id FK
         varchar status
+        timestamptz joined_at
+        timestamptz created_at
+        timestamptz updated_at
     }
     company_member_roles {
-        uuid company_member_id PK,FK
+        uuid membership_id PK,FK
         varchar role PK
+        timestamptz created_at
     }
     driver_profiles {
-        uuid company_member_id PK,FK
+        uuid id PK
+        uuid membership_id UK,FK
+        varchar employee_code
         varchar license_number UK
         varchar license_class
-        date license_expires_at
-        varchar driver_status
-        int years_of_experience
+        date license_expires_on
+        varchar status
+        varchar status_note
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     users ||--o{ auth_sessions : "owns"
@@ -77,74 +97,78 @@ erDiagram
     company_members ||--o| driver_profiles : "has_driver_profile"
 ```
 
-### 2.2. Module 3 & 4: Khu vực, Tuyến đường, Xe & Sơ đồ ghế (`V3`, `V4`)
+### 2.2. Module 3 & 4: Khu vực, Tuyến đường, Xe, Giấy tờ & Sơ đồ ghế (`V3`, `V4`)
 
 ```mermaid
 erDiagram
     bus_companies {
         uuid id PK
         varchar name
+        varchar slug UK
     }
     areas {
         uuid id PK
+        uuid parent_id FK
         varchar code UK
         varchar name
-        varchar province
+        varchar area_type
+        varchar status
     }
     routes {
         uuid id PK
         uuid company_id FK
-        uuid origin_area_id FK
-        uuid destination_area_id FK
         varchar code
         varchar name
-        int distance_km
+        uuid origin_area_id FK
+        uuid destination_area_id FK
+        numeric distance_km
         int duration_minutes
-        bigint base_fare
+        bigint base_fare_amount
         varchar status
-    }
-    seat_layouts {
-        uuid id PK
-        uuid company_id FK
-        varchar name
-        int total_seats
-        int floors
-    }
-    seat_layout_seats {
-        uuid id PK
-        uuid seat_layout_id FK
-        varchar seat_code
-        int floor_number
-        int row_index
-        int col_index
-        varchar seat_type
     }
     vehicles {
         uuid id PK
         uuid company_id FK
-        uuid seat_layout_id FK
-        varchar plate_number
-        varchar vehicle_type
+        varchar plate_normalized
+        varchar vehicle_model
         int passenger_capacity
+        varchar vehicle_type
+        int manufacturing_year
+        varchar fuel_type
+        varchar color
         varchar status
     }
     vehicle_documents {
         uuid id PK
         uuid vehicle_id FK
-        varchar doc_type
-        varchar doc_number
-        date issued_date
-        date expiry_date
+        varchar document_type
+        varchar document_number
+        varchar issuer
+        varchar description
+        date issued_on
+        date expires_on
+    }
+    seat_layouts {
+        uuid id PK
+        uuid vehicle_id UK,FK
+        varchar name
+    }
+    seat_layout_seats {
+        uuid id PK
+        uuid seat_layout_id FK
+        varchar seat_code
+        int row_no
+        int column_no
     }
 
+    areas ||--o{ areas : "parent_of"
     bus_companies ||--o{ routes : "operates"
     areas ||--o{ routes : "origin_of"
     areas ||--o{ routes : "destination_of"
-    bus_companies ||--o{ seat_layouts : "defines"
-    seat_layouts ||--|{ seat_layout_seats : "contains"
     bus_companies ||--o{ vehicles : "owns"
-    seat_layouts ||--o{ vehicles : "configures"
     vehicles ||--o{ vehicle_documents : "has_docs"
+    vehicles ||--o| seat_layouts : "has_layout"
+    seat_layouts ||--|{ seat_layout_seats : "contains"
 ```
 
 ### 2.3. Module 5 & 6: Chuyến xe, Điều hành, Sự cố & Đặt vé (`V5`, `V6`, `V8`)
@@ -153,103 +177,122 @@ erDiagram
 erDiagram
     trips {
         uuid id PK
-        uuid company_id FK
         uuid route_id FK
-        varchar trip_code UK
-        timestamptz departure_at
-        timestamptz arrival_at
+        varchar trip_code
         bigint fare_amount
+        varchar currency
+        timestamptz departure_at
+        timestamptz expected_arrival_at
+        timestamptz booking_cutoff_at
+        timestamptz actual_departure_at
+        timestamptz actual_arrival_at
+        bigint driver_wage
         varchar status
+        varchar sales_status
+        timestamptz cancelled_at
+        varchar cancellation_reason
+        varchar cancellation_description
+        uuid created_by FK
     }
     trip_vehicle_assignments {
         uuid id PK
         uuid trip_id FK
         uuid vehicle_id FK
-        boolean is_active
+        varchar status
+        uuid assigned_by FK
         timestamptz assigned_at
+        timestamptz unassigned_at
+        varchar change_reason
     }
     trip_driver_assignments {
         uuid id PK
         uuid trip_id FK
-        uuid driver_member_id FK
+        uuid driver_profile_id FK
+        varchar duty_role
         varchar assignment_status
-        boolean is_active
-        text reject_reason
+        uuid assigned_by FK
+        timestamptz assigned_at
+        timestamptz accepted_at
+        varchar rejection_reason
     }
     trip_history_events {
         uuid id PK
         uuid trip_id FK
-        uuid actor_user_id FK
         varchar event_type
-        varchar from_status
-        varchar to_status
-        text note
         timestamptz occurred_at
+        uuid actor_user_id FK
+        varchar description
     }
     trip_incidents {
         uuid id PK
         uuid trip_id FK
-        uuid reported_by_user_id FK
-        uuid assigned_to_user_id FK
-        varchar severity
+        uuid reported_by FK
+        varchar incident_type
+        varchar description
         varchar status
-        varchar title
-        text description
-        varchar handled_by_name
-        varchar resolution_action
-        text resolution_note
-        timestamptz handling_started_at
+        timestamptz opened_at
+        uuid assigned_to FK
+        varchar planned_action
+        varchar handling_note
+        timestamptz started_at
+        varchar actual_action
+        varchar resolution_note
+        uuid resolved_by FK
         timestamptz resolved_at
     }
     trip_seats {
         uuid id PK
         uuid trip_id FK
         varchar seat_code
-        int floor_number
-        varchar seat_type
-        varchar status
+        int row_no
+        int column_no
     }
     bookings {
         uuid id PK
-        uuid company_id FK
         uuid trip_id FK
         uuid customer_user_id FK
         varchar booking_code UK
-        varchar booking_status
-        varchar payment_status
-        bigint total_amount
+        varchar contact_name
+        varchar contact_phone
+        varchar contact_email
+        varchar status
         timestamptz hold_expires_at
+        timestamptz confirmed_at
+        timestamptz cancelled_at
+        uuid cancelled_by FK
+        varchar cancellation_reason
     }
     tickets {
         uuid id PK
         uuid booking_id FK
-        uuid trip_id FK
         uuid trip_seat_id FK
         varchar ticket_code UK
         varchar passenger_name
         varchar passenger_phone
-        varchar ticket_status
-        varchar boarding_status
+        varchar pickup_address
+        varchar dropoff_address
         bigint fare_amount
+        varchar status
+        varchar passenger_trip_status
+        timestamptz boarded_at
+        timestamptz completed_at
     }
     ticket_collections {
-        uuid id PK
-        uuid ticket_id FK
-        uuid collected_by_user_id FK
-        bigint amount
-        varchar method
+        uuid ticket_id PK,FK
+        bigint collected_amount
         timestamptz collected_at
+        uuid collected_by FK
     }
 
     trips ||--o{ trip_vehicle_assignments : "assigned_vehicle"
     trips ||--o{ trip_driver_assignments : "assigned_driver"
     trips ||--o{ trip_history_events : "audit_trail"
     trips ||--o{ trip_incidents : "has_incidents"
-    trips ||--|{ trip_seats : "has_seats"
+    trips ||--o{ trip_seats : "has_seats"
     trips ||--o{ bookings : "receives"
     bookings ||--|{ tickets : "issues"
     trip_seats ||--o{ tickets : "reserved_by"
-    tickets ||--o{ ticket_collections : "paid_via"
+    tickets ||--o| ticket_collections : "collected_via"
 ```
 
 ---
@@ -257,12 +300,12 @@ erDiagram
 ## 3. Ràng buộc chuẩn 4NF & Toàn vẹn dữ liệu (`V6`, `V7`)
 
 1. **Chuẩn 4NF:**
-   - Tách `company_member_roles` khỏi `company_members` để loại bỏ phụ thuộc đa trị (một thành viên có thể giữ nhiều vai trò).
-   - Gộp bằng lái trực tiếp vào `driver_profiles` (quan hệ 1-1 với `company_members` của tài xế — mỗi tài xế chỉ chạy cho 1 nhà xe).
-   - Không lưu trạng thái dẫn xuất gây dư thừa; trạng thái hiển thị đặt vé (`HOLDING`, `EXPIRED`, `CANCELLED`, `COMPLETED`, `PICKED_UP`, `NO_SHOW`, `BOOKED`) được tính nhất quán qua `BookingViewFilterStrategy`.
+   - Tách `company_member_roles` khỏi `company_members` để loại bỏ phụ thuộc đa trị (một thành viên có thể giữ đồng thời nhiều vai trò `COMPANY_ADMIN`, `DRIVER`).
+   - Quan hệ `1–1` tại chỗ `vehicles` ↔ `seat_layouts` (`uk_seat_layouts_vehicle`) và `company_members` ↔ `driver_profiles` (`uk_driver_profiles_membership`).
+   - Không lưu cột dẫn xuất dư thừa: `trips` không lưu `company_id` (lấy qua `route_id → routes.company_id`); `bookings` không lưu `company_id`, `total_amount` hay `payment_status`; `tickets` không lưu `trip_id`; `trip_seats` không lưu `status` (trạng thái trống/đã đặt suy ra trực tiếp từ bảng `tickets`, và 7 trạng thái tab `BookingViewStatus` tính nhất quán qua `BookingViewFilterStrategy`).
 2. **Chống Double-Booking (Concurrency):**
-   - Tầng Database (`V6`): `CREATE UNIQUE INDEX uk_tickets_active_seat ON tickets (trip_seat_id) WHERE status IN ('HOLDING', 'CONFIRMED');` (đã xác minh chống trùng ghế khi đồng thời giữ/xác nhận vé).
-   - Tầng Application: Pessimistic Write Lock (`@Lock(LockModeType.PESSIMISTIC_WRITE)`) trên `TripRepository.findPublishedTripByIdForUpdate(tripId)` kết hợp `expireHolds(tripId, now)`.
+   - Tầng Database (`V6`): `CREATE UNIQUE INDEX uk_tickets_active_seat ON tickets (trip_seat_id) WHERE status IN ('HOLDING', 'CONFIRMED');`
+   - Tầng Application: Pessimistic Write Lock (`@Lock(LockModeType.PESSIMISTIC_WRITE)`) trên `TripRepository.findPublishedTripByIdForUpdate(tripId)` kết hợp `expireHolds(tripId, now)` trước khi tạo vé.
 3. **5 Trigger toàn vẹn (`V7__init_integrity_triggers.sql`):**
    - `trg_tickets_same_trip`: Đảm bảo `trip_seats.trip_id` của vé luôn trùng khớp `bookings.trip_id`.
    - `trg_trip_vehicle_same_company`: Đảm bảo xe phân công thuộc đúng `company_id` của tuyến chuyến xe.

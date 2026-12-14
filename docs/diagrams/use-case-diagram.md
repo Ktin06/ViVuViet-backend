@@ -142,7 +142,7 @@ flowchart LR
 
         UC_TRIP -.->|"«include»"| UC_OBS
         UC_ASSIGN -.->|"«include»"| UC_CONFLICT
-        UC_INC -.->|"«include»"| UC_OBS
+        UC_ASSIGN -.->|"«include»"| UC_OBS
     end
 
     Admin --> UC_DASH
@@ -170,7 +170,7 @@ flowchart LR
         UC_VEH(("Xem thông tin & giấy tờ xe<br/>(/me/driver-vehicle)"))
         UC_RESP(("Chấp nhận / Từ chối chuyến"))
         UC_START(("Khởi hành chuyến<br/>(SCHEDULED → IN_PROGRESS)"))
-        UC_BOARD(("Điểm danh đón khách<br/>(BOARDED / PASSENGER_NO_SHOW)"))
+        UC_BOARD(("Điểm danh đón/trả khách<br/>(PICKED_UP / DROPPED_OFF / NO_SHOW)"))
         UC_PAY(("Thu tiền mặt trên xe<br/>(Idempotent TicketCollection)"))
         UC_INC(("Báo cáo sự cố dọc đường<br/>(Tạo TripIncident OPEN)"))
         UC_DONE(("Hoàn thành chuyến<br/>(IN_PROGRESS → COMPLETED)"))

@@ -40,7 +40,7 @@ flowchart TD
 flowchart LR
     Dev["Developer Machine"] -->|git push / PR| GitHub["GitHub Repository"]
     GitHub -->|Trigger| GHA["GitHub Actions CI<br/>(.github/workflows/backend.yml)<br/>JDK 17 + mvnw test"]
-    GitHub -->|Auto-deploy main| RenderBuild["Render Docker Multi-Stage Build<br/>Stage 1: eclipse-temurin:17-jdk (mvnw package)<br/>Stage 2: eclipse-temurin:17-jre-alpine (app.jar)"]
+    GitHub -->|Auto-deploy main| RenderBuild["Render Docker Multi-Stage Build<br/>Stage 1: eclipse-temurin:17-jdk (mvnw package)<br/>Stage 2: eclipse-temurin:17-jre (app.jar)"]
 
     subgraph LocalDocker["Local Docker Compose (compose.yaml)"]
         LocalBE["backend container<br/>localhost:8080"]
