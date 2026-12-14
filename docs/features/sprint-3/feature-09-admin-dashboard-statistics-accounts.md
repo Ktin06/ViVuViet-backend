@@ -6,7 +6,7 @@
 - **Thời gian:** 24/11/2026 – 29/11/2026 (6 ngày; Backend `3.1.1`: 24/11 – 26/11)
 - **Phụ trách Backend (`3.1.1`):** Lại Quốc Minh, Đỗ Lê Hoàng
 - **Phụ thuộc:** Feature 2 (`V1`, `V2`, `V5`, `V6`), Feature 3 (Auth/RBAC), Feature 6, Feature 7, Feature 8
-- **Frontend tích hợp (`3.1.2`):** `nmcnpm-admin` (`/tong-quan`, `/doanh-thu`, `/tai-khoan-admin`)
+- **Frontend tích hợp (`3.1.2`):** `ViVuViet-frontend-admin` (`/tong-quan`, `/doanh-thu`, `/tai-khoan-admin`)
 
 ---
 
@@ -41,7 +41,7 @@
 | `GET /bus-companies/{companyId}/dashboard/overview` | Thống kê chuyến xe, doanh thu sơ bộ, sự cố & **tài khoản (`accountStats`)** (`from`, `to`, `topLimit`) | **7 khối trong 1 API** — không gọi rời rạc từng widget |
 | `GET /bus-companies/{companyId}/reports/revenue/overview` | Báo cáo doanh thu, thực thu theo tuyến & đối soát (`from`, `to`, `status`, `routeId`) | **3 khối trong 1 API** |
 
-### 2.2. Quản lý Tài khoản Admin (`nmcnpm-admin`)
+### 2.2. Quản lý Tài khoản Admin (`ViVuViet-frontend-admin`)
 | Method & Path | Mục đích | Request / Response |
 |---|---|---|
 | `GET /bus-companies/{companyId}/admins` | Danh sách Admin của hãng (`q`, `status`, `page`, `size`) | Trả gộp `CompanyAdminListResponse`: `{ page, summary: { total, active, suspended } }` (**1 API**) |

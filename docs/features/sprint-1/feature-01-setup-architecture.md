@@ -58,7 +58,7 @@ com.example.vivuviet
   - Bắt `ApplicationException` / `ResponseStatusException` → HTTP status tương ứng + envelope chuẩn.
   - Bắt `DataIntegrityViolationException` (lỗi `23505` trùng unique / `23514` vi phạm check/trigger) → `409 Conflict` với thông điệp tiếng Việt rõ ràng.
   - Bắt `AccessDeniedException` → `403`, `AuthenticationException` → `401`.
-- **CORS:** Cho phép origin của 3 Frontend (`Design/nmcnpm`, `nmcnpm-admin`, `locdz`) qua biến môi trường `APP_CORS_ALLOWED_ORIGINS`.
+- **CORS:** Cho phép origin của 3 Frontend (`ViVuViet-frontend-user`, `ViVuViet-frontend-admin`, `ViVuViet-frontend-driver`) qua biến môi trường `APP_CORS_ALLOWED_ORIGINS`.
 
 ---
 

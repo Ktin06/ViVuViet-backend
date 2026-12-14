@@ -4,7 +4,7 @@
 - **Mã công việc:** `1.4` (`1.4.1`, `1.4.2`, `1.4.3`)
 - **Story Points:** 10 | **Thời gian:** 03/11 – 06/11
 - **Phụ thuộc:** Feature 2 (`V3`, `V5`), Feature 3
-- **Frontend tích hợp:** `nmcnpm-admin` (`/tuyen-duong`, `/chuyen`), `Design/nmcnpm` (`/`, `/ket-qua-tim-chuyen`, `/chi-tiet-chuyen`)
+- **Frontend tích hợp:** `ViVuViet-frontend-admin` (`/tuyen-duong`, `/chuyen`), `ViVuViet-frontend-user` (`/`, `/ket-qua-tim-chuyen`, `/chi-tiet-chuyen`)
 
 ---
 
@@ -75,7 +75,7 @@
 
 ### 3.3. Tìm kiếm công khai (Khách hàng)
 - Chỉ trả chuyến thỏa mãn đồng thời: `status = SCHEDULED`, `sales_status = OPEN`, `bus_companies.status = ACTIVE`, `booking_cutoff_at > now`, và `departure_at` thuộc ngày `departure_date` (quy đổi theo `bus_companies.timezone`).
-- Khi trả `seats[]`, chạy `expireHolds(tripId, now)` trước để giải phóng ghế hết hạn giữ 5 phút, và trả kèm `deck = 1`, `seatClass = "STANDARD"` cho `toSeatRows()` của `Design/nmcnpm`.
+- Khi trả `seats[]`, chạy `expireHolds(tripId, now)` trước để giải phóng ghế hết hạn giữ 5 phút, và trả kèm `deck = 1`, `seatClass = "STANDARD"` cho `toSeatRows()` của `ViVuViet-frontend-user`.
 
 ---
 

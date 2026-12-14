@@ -4,7 +4,7 @@
 - **Mã công việc:** `1.3` (`1.3.1`, `1.3.2`, `1.3.3`)
 - **Story Points:** 10 | **Thời gian:** 30/10 – 02/11
 - **Phụ thuộc:** Feature 1, Feature 2 (`V1`, `V2`)
-- **Frontend tích hợp:** `Design/nmcnpm` (`/dang-nhap`, `/dang-ky`, `/ho-so`), `nmcnpm-admin` (`/(auth)`), `locdz` (`/dang-nhap`)
+- **Frontend tích hợp:** `ViVuViet-frontend-user` (`/dang-nhap`, `/dang-ky`, `/ho-so`), `ViVuViet-frontend-admin` (`/(auth)`), `ViVuViet-frontend-driver` (`/dang-nhap`)
 
 ---
 

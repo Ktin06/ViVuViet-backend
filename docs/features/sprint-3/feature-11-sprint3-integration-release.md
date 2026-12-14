@@ -3,20 +3,20 @@
 - **Sprint:** Sprint 3 (Tính năng nâng cao & Quản trị)
 - **Mã công việc:** `3.3`
 - **Phụ thuộc:** Feature 1 → Feature 8 (Sprint 1–2), Feature 5 (`3.1`) & Feature 6 (`3.2`) Sprint 3
-- **Phạm vi:** Đồng bộ hoàn chỉnh Backend (`E:\NMCNPM\test`) với cả 3 Frontend (`nmcnpm-admin`, `Design/nmcnpm`, `locdz`), kiểm thử tự động + E2E trình duyệt và đóng gói bàn giao cuối khóa.
+- **Phạm vi:** Đồng bộ hoàn chỉnh Backend (`ViVuViet-backend`) với cả 3 Frontend (`ViVuViet-frontend-admin`, `ViVuViet-frontend-user`, `ViVuViet-frontend-driver`), kiểm thử tự động + E2E trình duyệt và đóng gói bàn giao cuối khóa.
 
 ---
 
 ## 1. Đầu việc cần thực hiện
 
-### 1.1. Tích hợp & Làm sạch Frontend (`nmcnpm-admin`, `Design/nmcnpm`, `locdz`)
-1. **`nmcnpm-admin`:**
+### 1.1. Tích hợp & Làm sạch Frontend (`ViVuViet-frontend-admin`, `ViVuViet-frontend-user`, `ViVuViet-frontend-driver`)
+1. **`ViVuViet-frontend-admin`:**
    - Ghép API `GET /bus-companies/{companyId}/admins` (thay `NGUOI_XU_LY_OPTIONS` cứng) và màn Quản lý tài khoản Admin.
    - Ghép `activeIncident` + `PATCH .../incidents/{id}/start` & `resolve` trên màn `/chuyen`; xóa sạch state `overrides` tạm cho sự cố.
    - Ghép khối `accountStats` vào màn `/tong-quan`.
-2. **`Design/nmcnpm` (Customer FE):**
+2. **`ViVuViet-frontend-user` (Customer FE):**
    - Cài `node_modules`, kiểm tra `tsc --noEmit` + `npm run lint`, chạy test trình duyệt E2E: Đăng ký → Đăng nhập → Tìm chuyến (`GET /trips`) → Chọn ghế (`GET /trips/{id}/seats`) → Giữ chỗ 5 phút (`POST /me/bookings`) → Xác nhận (`POST /confirm`) → Xem vé điện tử & Hủy vé (`POST /cancel`).
-3. **`locdz` (Driver FE):**
+3. **`ViVuViet-frontend-driver` (Driver FE):**
    - Cài `node_modules`, kiểm tra `tsc --noEmit` + `npm run lint` + `npm run build`, chạy test trình duyệt E2E: Đăng nhập tài xế → Lịch chạy (`GET /me/driver-trips`) → Nhận lệnh → Xuất bến (`IN_PROGRESS`) → Đón khách + Thu tiền mặt (`collect-payment`) → Báo sự cố (`PASSENGER_NO_SHOW` / `TRAFFIC`) → Hoàn thành (`COMPLETED`) → Xem xe & giấy tờ (`GET /me/driver-vehicle`) → Hồ sơ tài xế (`PATCH /me/driver-profile` xác minh chặn sửa GPLX `403`).
 
 ### 1.2. Kiểm thử Tự động & Hồ sơ Bàn giao (Checklist môn học)

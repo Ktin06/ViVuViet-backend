@@ -3,15 +3,15 @@
 - **Sprint:** Sprint 3 (Tính năng nâng cao & Quản trị)
 - **Mã công việc:** `3.2`
 - **Phụ thuộc:** Feature 2 (`V5`, `V7`), Feature 7 (Tài xế báo sự cố `POST /me/driver-trips/{tripId}/incidents`), Feature 5 Sprint 3 (`GET /bus-companies/{companyId}/admins`)
-- **Frontend tích hợp:** `nmcnpm-admin` (`/chuyen` — badge sự cố, `chuyen-detail-drawer.tsx`, `chuyen-suco-xu-ly-modal.tsx`, `chuyen-suco-ket-qua-modal.tsx`; `/tong-quan` — khối `openIncidents`)
+- **Frontend tích hợp:** `ViVuViet-frontend-admin` (`/chuyen` — badge sự cố, `chuyen-detail-drawer.tsx`, `chuyen-suco-xu-ly-modal.tsx`, `chuyen-suco-ket-qua-modal.tsx`; `/tong-quan` — khối `openIncidents`)
 
 ---
 
 ## 1. Bối cảnh đối chiếu từ 3 Repo Frontend
 
-Qua rà soát toàn bộ 25 màn hình của 3 repo Frontend (`nmcnpm-admin`, `Design/nmcnpm`, `locdz`):
-- **Customer FE (`Design/nmcnpm`)** và **Driver FE (`locdz`)** đã đủ 100% API cần thiết (tài xế đã gửi được sự cố qua `POST /me/driver-trips/{tripId}/incidents`).
-- **Admin FE (`nmcnpm-admin`)** trên màn `/chuyen` đã dựng sẵn giao diện 2 modal **Bắt đầu xử lý sự cố** (`chuyen-suco-xu-ly-modal.tsx`) và **Ghi nhận kết quả & Đóng sự cố** (`chuyen-suco-ket-qua-modal.tsx`), nhưng hiện đang phải dùng bộ nhớ tạm `overrides` và danh sách gõ cứng `NGUOI_XU_LY_OPTIONS` vì Backend còn thiếu luồng xử lý sự cố cho Admin.
+Qua rà soát toàn bộ 25 màn hình của 3 repo Frontend (`ViVuViet-frontend-admin`, `ViVuViet-frontend-user`, `ViVuViet-frontend-driver`):
+- **Customer FE (`ViVuViet-frontend-user`)** và **Driver FE (`ViVuViet-frontend-driver`)** đã đủ 100% API cần thiết (tài xế đã gửi được sự cố qua `POST /me/driver-trips/{tripId}/incidents`).
+- **Admin FE (`ViVuViet-frontend-admin`)** trên màn `/chuyen` đã dựng sẵn giao diện 2 modal **Bắt đầu xử lý sự cố** (`chuyen-suco-xu-ly-modal.tsx`) và **Ghi nhận kết quả & Đóng sự cố** (`chuyen-suco-ket-qua-modal.tsx`), nhưng hiện đang phải dùng bộ nhớ tạm `overrides` và danh sách gõ cứng `NGUOI_XU_LY_OPTIONS` vì Backend còn thiếu luồng xử lý sự cố cho Admin.
 
 ---
 
@@ -96,4 +96,4 @@ Qua rà soát toàn bộ 25 màn hình của 3 repo Frontend (`nmcnpm-admin`, `D
 - [ ] `GET /bus-companies/{id}/trips` trả `activeIncident` trên chuyến `HCMDL-001` (sự cố mẫu từ `DemoDataSeeder`).
 - [ ] `PATCH .../incidents/{id}/start` chuyển `OPEN → IN_PROGRESS`, lưu đúng `assignedTo` + `plannedAction` + `startedAt`.
 - [ ] `PATCH .../incidents/{id}/resolve` chuyển `IN_PROGRESS → RESOLVED`, lưu `actualAction` + `resolutionNote` + `resolvedAt`; gọi lại lần 2 trả `409 Conflict`.
-- [ ] Trên `nmcnpm-admin/chuyen`: xóa hoàn toàn `overrides` tạm cho sự cố và `NGUOI_XU_LY_OPTIONS` cứng; bấm xử lý & đóng sự cố rồi **F5 trình duyệt** vẫn giữ nguyên trạng thái đã lưu trong DB.
+- [ ] Trên `ViVuViet-frontend-admin/chuyen`: xóa hoàn toàn `overrides` tạm cho sự cố và `NGUOI_XU_LY_OPTIONS` cứng; bấm xử lý & đóng sự cố rồi **F5 trình duyệt** vẫn giữ nguyên trạng thái đã lưu trong DB.

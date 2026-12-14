@@ -47,6 +47,6 @@
 |---|---|---|
 | Flyway `V1..V8` trên PostgreSQL 16 sạch | **PASS** | 22 bảng, 5 triggers, 1 partial unique index tạo không lỗi |
 | Hibernate `spring.jpa.hibernate.ddl-auto=validate` | **PASS** | 100% Entity khớp schema SQL |
-| Admin FE (`nmcnpm-admin`) — 8/8 màn hình | **PASS** | Dashboard 1-API, Doanh thu 1-API, Tuyến, Chuyến + Sự cố (`OPEN → IN_PROGRESS → RESOLVED`), Đặt vé, Xe, Tài xế, Khách hàng |
-| Customer FE (`nmcnpm`) — Tìm chuyến & Đặt vé | **PASS** | Khớp query params camelCase & luồng đặt/hủy vé |
-| Driver FE (`locdz`) — Danh sách chuyến, Xe & Tác nghiệp | **PASS** | Khớp `/me/driver-trips`, `/me/driver-vehicle` 1-API |
+| Admin FE (`ViVuViet-frontend-admin`) — 8/8 màn hình | **PASS** | Dashboard 1-API, Doanh thu 1-API, Tuyến, Chuyến + Sự cố (`OPEN → IN_PROGRESS → RESOLVED`), Đặt vé, Xe, Tài xế, Khách hàng |
+| Customer FE (`ViVuViet-frontend-user`) — Tìm chuyến & Đặt vé | **PASS** | Khớp query params camelCase & luồng đặt/hủy vé |
+| Driver FE (`ViVuViet-frontend-driver`) — Danh sách chuyến, Xe & Tác nghiệp | **PASS** | Khớp `/me/driver-trips`, `/me/driver-vehicle` 1-API |

@@ -4,7 +4,7 @@
 - **Mã công việc:** `2.3`
 - **Story Points:** 10 | **Thời gian:** 21/11 – 23/11
 - **Phụ thuộc:** Feature 1 → Feature 7
-- **Frontend tích hợp:** `nmcnpm-admin` (`/tong-quan`, `/doanh-thu`) + Toàn bộ 3 Frontend (`Design/nmcnpm`, `nmcnpm-admin`, `locdz`)
+- **Frontend tích hợp:** `ViVuViet-frontend-admin` (`/tong-quan`, `/doanh-thu`) + Toàn bộ 3 Frontend (`ViVuViet-frontend-user`, `ViVuViet-frontend-admin`, `ViVuViet-frontend-driver`)
 
 ---
 
@@ -63,4 +63,4 @@
 - [ ] `GET .../dashboard/overview` trả đủ 6 khối với đúng số liệu so sánh kỳ trước, `lateMinutes`, `occupancyRate`, `ageMinutes`.
 - [ ] `GET .../reports/revenue/overview` phản ánh đúng `difference` và `mismatchedTrips` ngay sau khi tài xế thu tiền lệch giá vé.
 - [ ] Toàn bộ test suite (`./mvnw test`) pass 100% không lỗi.
-- [ ] Chạy sạch bằng 1 lệnh `docker compose up --build`, kết nối đồng thời cả 3 Frontend (`Design/nmcnpm`, `nmcnpm-admin`, `locdz`) hoạt động trơn tru mọi luồng.
+- [ ] Chạy sạch bằng 1 lệnh `docker compose up --build`, kết nối đồng thời cả 3 Frontend (`ViVuViet-frontend-user`, `ViVuViet-frontend-admin`, `ViVuViet-frontend-driver`) hoạt động trơn tru mọi luồng.

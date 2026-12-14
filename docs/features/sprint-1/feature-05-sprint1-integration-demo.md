@@ -39,5 +39,5 @@
 ## 3. Acceptance Criteria
 
 - [ ] Chạy `docker compose up --build` từ DB trống → Flyway tạo đủ 22 bảng + 5 Trigger → `DemoDataSeeder` nạp đủ dữ liệu mẫu không lỗi.
-- [ ] Mở `nmcnpm-admin` đăng nhập bằng tài khoản Admin mẫu → xem được Tuyến đường, Chuyến xe; mở `Design/nmcnpm` tìm thấy chuyến mở bán.
+- [ ] Mở `ViVuViet-frontend-admin` đăng nhập bằng tài khoản Admin mẫu → xem được Tuyến đường, Chuyến xe; mở `ViVuViet-frontend-user` tìm thấy chuyến mở bán.
 - [ ] Toàn bộ test Sprint 1 pass 100% (`./mvnw test`).

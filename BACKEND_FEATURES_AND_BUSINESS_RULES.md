@@ -1,6 +1,6 @@
 # Đặc Tả Tính Năng, Đầu Việc Code & Quy Tắc Nghiệp Vụ Backend (Sprint 1 & Sprint 2)
 
-Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend** (`Design/nmcnpm` — Khách hàng, `nmcnpm-admin` — Admin Nhà xe, `locdz` — Tài xế), đối chiếu với lộ trình **2 Sprint (8 Features)** của nhóm, thiết kế Database **4NF (22 bảng + 7 file Flyway)** và đặc tả **API tối ưu (1–2 API / màn hình)** để làm kim chỉ nam code repo Backend mới từ đầu.
+Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend** (`ViVuViet-frontend-user` — Khách hàng, `ViVuViet-frontend-admin` — Admin Nhà xe, `ViVuViet-frontend-driver` — Tài xế), đối chiếu với lộ trình **2 Sprint (8 Features)** của nhóm, thiết kế Database **4NF (22 bảng + 7 file Flyway)** và đặc tả **API tối ưu (1–2 API / màn hình)** để làm kim chỉ nam code repo Backend mới từ đầu.
 
 ---
 
@@ -27,9 +27,9 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 1. **Cấu hình Maven (`pom.xml`):** `spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-flyway` + `flyway-database-postgresql`, `postgresql`, `springdoc-openapi-starter-webmvc-ui`, `lombok`, `h2` (test).
 2. **Cấu hình môi trường:** `application.properties` (`spring.flyway.enabled=true`, `spring.jpa.hibernate.ddl-auto=validate`), `application-docker.properties`, `application-test.properties` (`spring.flyway.enabled=false`, H2), `Dockerfile`, `compose.yaml`, `.env.example`.
 3. **Khung API chuẩn:** `BaseRequest<T>` (`wsRequest`), `BaseResponse<T>` (`code`, `message`, `wsResponse`), `PageResponse<T>`, `ApplicationCode` (`0..6`), `ApplicationException`, `GlobalExceptionHandler`.
-4. **7 file Flyway Migration** tại `src/main/resources/db/migration/` theo đúng [BAO_CAO_DATABASE_4NF.md](file:///E:/NMCNPM/ViVuViet-backend/BAO_CAO_DATABASE_4NF.md):
+4. **7 file Flyway Migration** tại `src/main/resources/db/migration/` theo đúng [docs/DATABASE.md](docs/DATABASE.md):
    - `V1__init_auth_module.sql` (`users`, `auth_sessions`, `blacklist_tokens`)
-   - `V2__init_company_hr_module.sql` (`bus_companies`, `company_members`, `company_member_roles`, `driver_profiles` đã gộp `license_*` và giữ `employee_code` cho màn hồ sơ `locdz`)
+   - `V2__init_company_hr_module.sql` (`bus_companies`, `company_members`, `company_member_roles`, `driver_profiles` đã gộp `license_*` và giữ `employee_code` cho màn hồ sơ `ViVuViet-frontend-driver`)
    - `V3__init_area_route_module.sql` (`areas`, `routes`)
    - `V4__init_vehicle_seat_layout_module.sql` (`vehicles`, `vehicle_documents`, `seat_layouts`, `seat_layout_seats`)
    - `V5__init_trip_operation_module.sql` (`trips`, `trip_vehicle_assignments`, `trip_driver_assignments`, `trip_history_events`, `trip_incidents`)
@@ -114,7 +114,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
      - Trả sẵn `assignment` (xe + tài xế `PRIMARY` + `assignmentStatus`) và `seatSummary` (`totalSeats`, `confirmedSeats`, `heldSeats`, `bookedSeats`, `availableSeats`, `occupancyRate`) bằng query tổng hợp — xóa bỏ hoàn toàn lỗi ~70 HTTP requests của FE Admin.
 4. **Tìm kiếm công khai (`GET /trips`, `GET /trips/{id}?includeSeats=true`):**
    - Chỉ trả chuyến thỏa mãn: `status = SCHEDULED`, `sales_status = OPEN`, `bus_companies.status = ACTIVE`, `departureAt` nằm trong ngày `departure_date` (theo múi giờ hãng `Asia/Ho_Chi_Minh`) và `bookingCutoffAt > now`.
-   - Trước khi trả danh sách ghế (`includeSeats=true`), tự động hết hạn các hold quá 5 phút (`expireHolds`), tính `available` dựa trên vé có `status IN (HOLDING, CONFIRMED)`, và trả hằng số `deck = 1`, `seatClass = "STANDARD"` cho FE `Design/nmcnpm`.
+   - Trước khi trả danh sách ghế (`includeSeats=true`), tự động hết hạn các hold quá 5 phút (`expireHolds`), tính `available` dựa trên vé có `status IN (HOLDING, CONFIRMED)`, và trả hằng số `deck = 1`, `seatClass = "STANDARD"` cho FE `ViVuViet-frontend-user`.
 
 ---
 
@@ -203,7 +203,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
      - Nếu đổi xe: đánh dấu dòng `ACTIVE` cũ ở `trip_vehicle_assignments` sang `REPLACED` (`unassigned_at = now`), tạo dòng `ACTIVE` mới; đồng thời kiểm tra lại `trip_seats` (nếu chuyến đã có booking thì xe mới bắt buộc có sơ đồ ghế giống hệt xe cũ!).
      - Nếu đổi tài xế `PRIMARY`: đánh dấu dòng hiệu lực cũ ở `trip_driver_assignments` sang `REPLACED`, tạo dòng mới với `assignment_status = ASSIGNED`.
    - Bắn sự kiện `ASSIGNED` (Observer) ghi vào `trip_history_events`.
-4. **Luồng Điều hành trên App Tài xế (`locdz`):**
+4. **Luồng Điều hành trên App Tài xế (`ViVuViet-frontend-driver`):**
    - **Nhận / Từ chối chuyến (`/accept`, `/reject`):** Chỉ áp dụng khi chuyến `SCHEDULED` và phân công đang `ASSIGNED`. Từ chối bắt buộc nhập `reason`. Bắn sự kiện `ACCEPTED` / `REJECTED`.
    - **Cập nhật chuẩn bị (`/assignment-status`):** Chỉ trước khi xuất bến (`trip.status = SCHEDULED`), chuyển tuần tự `ACCEPTED → PREPARING → ARRIVED`.
    - **Xuất bến & Hoàn thành (`/status`):**

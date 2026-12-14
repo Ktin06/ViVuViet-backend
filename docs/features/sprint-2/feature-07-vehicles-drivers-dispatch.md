@@ -4,7 +4,7 @@
 - **Mã công việc:** `2.2` (`2.2.1`, `2.2.2`, `2.2.3`, `2.2.4`)
 - **Story Points:** 15 | **Thời gian:** 16/11 – 20/11
 - **Phụ thuộc:** Feature 2 (`V2`, `V4`, `V5`, `V6`, `V7`), Feature 4, Feature 6
-- **Frontend tích hợp:** `nmcnpm-admin` (`/xe`, `/tai-xe`, `/chuyen`), `locdz` (`/lich-chay`, `/chuyen`, `/dieu-hanh`, `/xe`, `/ho-so`)
+- **Frontend tích hợp:** `ViVuViet-frontend-admin` (`/xe`, `/tai-xe`, `/chuyen`), `ViVuViet-frontend-driver` (`/lich-chay`, `/chuyen`, `/dieu-hanh`, `/xe`, `/ho-so`)
 
 ---
 
@@ -22,7 +22,7 @@
 
 ## 2. Hợp đồng API (Tối ưu 1 API / màn hình)
 
-### 2.1. Quản trị Xe & Tài xế (`nmcnpm-admin`)
+### 2.1. Quản trị Xe & Tài xế (`ViVuViet-frontend-admin`)
 | Method & Path | Mục đích | Điểm tối ưu |
 |---|---|---|
 | `GET /bus-companies/{id}/vehicles` | Danh sách xe (`q`, `status`) | Trả `{ items, summary: { total, active, maintenance, retired, capacities[] } }` (**2 API → 1 API**) |
@@ -35,7 +35,7 @@
 | `POST / PATCH .../drivers`, `PATCH .../status`, `POST .../reset-password` | Tạo / sửa / khóa / reset MK tài xế | Sinh `temporaryPassword` 1 lần; reset MK thu hồi mọi session |
 | `PUT /bus-companies/{id}/trips/{tripId}/assignment` | Gán / đổi xe & tài xế (`vehicleId`, `driverId = users.id`) | Tự map sang `trip_vehicle_assignments` + `trip_driver_assignments` |
 
-### 2.2. App Tài xế (`locdz`)
+### 2.2. App Tài xế (`ViVuViet-frontend-driver`)
 | Method & Path | Mục đích | Điểm tối ưu |
 |---|---|---|
 | `GET /me/driver-trips` | Lịch chạy tuần (`from`, `to`, `status`) | **1 API** (kèm `vehicle`, `assignmentStatus`, `passengerCount`) |
@@ -75,7 +75,7 @@
 3. **Giữ 100% lịch sử thay thế:** Khi đổi xe → dòng `ACTIVE` cũ trong `trip_vehicle_assignments` chuyển `REPLACED` (`unassigned_at = now`), tạo dòng `ACTIVE` mới. Khi đổi tài xế `PRIMARY` → dòng hiệu lực cũ trong `trip_driver_assignments` chuyển `REPLACED`, tạo dòng mới `ASSIGNED`.
 4. **Bảo vệ ghế đã bán khi đổi xe:** Nếu chuyến đã có `bookings`, chỉ cho đổi sang xe mới có **sơ đồ ghế giống hệt** (cùng tập `seatCode`, `rowNo`, `columnNo`); nếu khác → trả `409 Conflict`.
 
-### 3.4. Vận hành của Tài xế (`locdz`)
+### 3.4. Vận hành của Tài xế (`ViVuViet-frontend-driver`)
 1. **Nhận / Từ chối:** Chỉ khi `trip.status == SCHEDULED` và `assignment_status == ASSIGNED`; từ chối bắt buộc có `reason`.
 2. **Chuẩn bị:** Chỉ khi `trip.status == SCHEDULED`, chuyển tuần tự `ACCEPTED → PREPARING → ARRIVED`.
 3. **Tiến độ chuyến:** `SCHEDULED → IN_PROGRESS` (ghi `actual_departure_at`) → `COMPLETED` (ghi `actual_arrival_at >= actual_departure_at`; `actualAt <= now + 1 phút`). Lưu ý: khi `trip.status == COMPLETED`, DTO vẫn trả `assignmentStatus = "COMPLETED"` cho FE tương thích.

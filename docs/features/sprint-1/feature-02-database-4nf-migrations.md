@@ -4,7 +4,7 @@
 - **Mã công việc:** `1.2` (`1.2.1`)
 - **Story Points:** 5 | **Thời gian:** 28/10 – 29/10
 - **Phụ thuộc:** Feature 1
-- **Tài liệu tham chiếu gốc:** [BAO_CAO_DATABASE_4NF.md](file:///E:/NMCNPM/ViVuViet-backend/BAO_CAO_DATABASE_4NF.md)
+- **Tài liệu tham chiếu gốc:** [docs/DATABASE.md](../../DATABASE.md)
 - **Mục tiêu:** Xây dựng toàn bộ 22 bảng đạt chuẩn **4NF** qua **7 file Flyway Migration (`V1` → `V7`)** cùng bộ Index, Partial Unique Index chống bán trùng ghế và 5 PostgreSQL Triggers bảo vệ toàn vẹn liên bảng.
 
 ---
@@ -57,8 +57,8 @@
    - `trg_trip_driver_same_company`: tài xế và chuyến cùng `company_id`.
    - `trg_trips_company_unique_code`: `trip_code` không trùng trong toàn nhà xe (case-insensitive).
    - `trg_driver_profiles_single_company`: membership phải có role `DRIVER` và mỗi `user_id` chỉ được có tối đa **1 `driver_profiles`** (1 tài xế – 1 nhà xe).
-4. **Lưu ý bổ sung từ repo Tài xế (`locdz`):**
-   - Giữ cột `employee_code VARCHAR(50)` trên `driver_profiles` để hỗ trợ màn Hồ sơ tài xế (`locdz/src/app/(driver)/ho-so`).
+4. **Lưu ý bổ sung từ repo Tài xế (`ViVuViet-frontend-driver`):**
+   - Giữ cột `employee_code VARCHAR(50)` trên `driver_profiles` để hỗ trợ màn Hồ sơ tài xế (`ViVuViet-frontend-driver/src/app/(driver)/ho-so`).
    - `trip_incidents.incident_type` cho phép đủ: `'VEHICLE_BREAKDOWN', 'ACCIDENT', 'TRAFFIC', 'PASSENGER', 'PASSENGER_NO_SHOW', 'HEALTH', 'OTHER'`.
 
 ---

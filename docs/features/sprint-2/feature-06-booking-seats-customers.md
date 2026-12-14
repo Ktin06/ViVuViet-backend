@@ -4,7 +4,7 @@
 - **Mã công việc:** `2.1` (`2.1.1`, `2.1.2`, `2.1.3`, `2.1.4`)
 - **Story Points:** 15 | **Thời gian:** 10/11 – 15/11
 - **Phụ thuộc:** Feature 2 (`V6`, `V7`), Feature 4
-- **Frontend tích hợp:** `Design/nmcnpm` (`/chi-tiet-chuyen`, `/dat-cho-thanh-cong`, `/chuyen-cua-toi`), `nmcnpm-admin` (`/don-dat`, `/khach-hang`)
+- **Frontend tích hợp:** `ViVuViet-frontend-user` (`/chi-tiet-chuyen`, `/dat-cho-thanh-cong`, `/chuyen-cua-toi`), `ViVuViet-frontend-admin` (`/don-dat`, `/khach-hang`)
 
 ---
 
