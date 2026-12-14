@@ -79,7 +79,34 @@
 
 ---
 
-## 4. Test Cases bắt buộc
+## 4. User Flow
+
+### `UC-04` & `UC-05`: Tra cứu khu vực, Tìm kiếm chuyến & Xem sơ đồ ghế công khai (`GET /areas`, `GET /trips/**`)
+- **Happy Path:**
+  1. Khách chọn điểm đi, điểm đến (từ `GET /areas` chỉ gồm khu vực `ACTIVE`) và ngày khởi hành.
+  2. Hệ thống trả danh sách chuyến `SCHEDULED + OPEN` của hãng `ACTIVE` có `booking_cutoff_at > now` (`BR-06`).
+  3. Khách bấm xem chi tiết chuyến (`GET /trips/{id}?includeSeats=true`) → hệ thống chạy `expireHolds` rồi trả sơ đồ ghế thời gian thực (`BR-07`).
+- **Edge Cases:**
+  - Từ khóa tìm kiếm chứa ký tự wildcard SQL LIKE (`%`, `_`, `!`) → được escape an toàn, không trả dư kết quả.
+  - Chuyến đang `DRAFT`, `CANCELLED`, hãng bị khóa, hoặc đã qua `booking_cutoff_at` → bị loại khỏi danh sách công khai.
+  - Ghế đang `HOLDING` nhưng đã quá 5 phút → tự động hết hạn sang `EXPIRED` và hiển thị `available = true`.
+
+### `UC-12`: Quản lý Tuyến đường & Vòng đời Chuyến xe (`GET/POST/PATCH/DELETE .../routes`, `.../trips`)
+- **Happy Path:**
+  1. Admin tạo tuyến mới (`originAreaId != destinationAreaId`, `code` duy nhất, `baseFareAmount > 0`) → danh sách tuyến trả kèm `tripCount` (`BR-19`).
+  2. Admin tạo chuyến nháp (`DRAFT + CLOSED`), gán xe có sơ đồ ghế khớp sức chứa và tài xế `PRIMARY`, sau đó bấm mở bán (`POST .../publish`) → snapshot `trip_seats`, chuyển `SCHEDULED + OPEN` và ghi Observer `TripHistoryEvent` (`BR-20`).
+  3. Khi cần hủy chuyến chưa xuất bến (`POST .../cancel` kèm `reason`) → chuyển chuyến sang `CANCELLED + CLOSED`, tự động chuyển đơn/vé con sang `CANCELLED` (hoặc `EXPIRED` nếu hold đã quá hạn).
+- **Edge Cases:**
+  - Tạo tuyến có `originAreaId == destinationAreaId` hoặc khu vực không `ACTIVE` → `400`; trùng `code` trong hãng → `409`.
+  - Tạo/sửa chuyến vi phạm `bookingCutoffAt < departureAt < expectedArrivalAt` → `400`.
+  - Sửa hoặc xóa chuyến không còn `DRAFT + CLOSED`, hoặc xóa chuyến đã phát sinh `bookings`/`tickets`/`trip_incidents` → `409`.
+  - Publish chuyến khi chưa gán xe/tài xế hoặc `bookingCutoffAt <= now` → `400`/`409` (gọi publish lại trên chuyến đã `SCHEDULED + OPEN` → idempotent `200`).
+  - Hủy chuyến thiếu `reason` hoặc chuyến đã xuất bến (`actual_departure_at != null`) → `400`/`409`.
+  - Admin hãng A thao tác trên tuyến/chuyến hãng B → `403 Forbidden` (`BR-04`).
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Tạo tuyến trùng `code` trong cùng hãng → `409`; trùng `originAreaId == destinationAreaId` → `400`.
 - [ ] Tạo chuyến có `departureAt >= expectedArrivalAt` hoặc `bookingCutoffAt >= departureAt` → `400`.

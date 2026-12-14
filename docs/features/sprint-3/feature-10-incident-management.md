@@ -90,7 +90,23 @@ Qua rà soát toàn bộ 25 màn hình của 3 repo Frontend (`ViVuViet-frontend
 
 ---
 
-## 5. Test Cases & Acceptance Criteria
+## 5. User Flow
+
+### `UC-16`: Tiếp nhận, Xử lý & Đóng Sự cố Chuyến xe (`GET .../incidents`, `PATCH .../start`, `PATCH .../resolve`)
+- **Happy Path:**
+  1. Sau khi tài xế gửi sự cố (`OPEN`, `UC-11`), Admin thấy badge sự cố ngay trên `GET .../trips` (`activeIncident`) và lịch sử `incidents[]` trên chi tiết chuyến (không gọi thêm API).
+  2. Admin mở modal Tiếp nhận, chọn nhân sự phụ trách `assignedToUserId` (Admin `ACTIVE` của hãng) và nhập `plannedAction` → gọi `PATCH .../incidents/{id}/start` chuyển `OPEN → IN_PROGRESS`, lưu `started_at = now` (`BR-25`).
+  3. Sau khi xử lý xong, Admin nhập `actualAction` và `resolutionNote` → gọi `PATCH .../incidents/{id}/resolve` chuyển `IN_PROGRESS → RESOLVED`, lưu `resolved_by`, `resolved_at = now`; khối `openIncidents` trên Dashboard tự động giảm tương ứng.
+- **Edge Cases:**
+  - Chọn `assignedToUserId` không tồn tại hoặc không phải `COMPANY_ADMIN` `ACTIVE` thuộc cùng hãng → `400 Bad Request`.
+  - Gọi `start` khi sự cố không ở trạng thái `OPEN`, hoặc bỏ trống `plannedAction` → `400`/`409`.
+  - Gọi `resolve` nhưng bỏ trống `actualAction` hoặc `resolutionNote` → `400 Bad Request`.
+  - Gọi `start` hoặc `resolve` lặp lại trên sự cố đã `RESOLVED` (cố sửa/mở lại) → chặn `409 Conflict`.
+  - Admin hãng A thao tác trên sự cố thuộc chuyến của hãng B → `403 Forbidden` (`BR-04`).
+
+---
+
+## 6. Acceptance Criteria
 
 - [ ] Flyway `V8` chạy sạch trên PostgreSQL 16; Hibernate `ddl-auto=validate` pass 100%.
 - [ ] `GET /bus-companies/{id}/trips` trả `activeIncident` trên chuyến `HCMDL-001` (sự cố mẫu từ `DemoDataSeeder`).

@@ -77,7 +77,42 @@
 
 ---
 
-## 4. Test Cases bắt buộc
+## 4. User Flow
+
+### `UC-06`: Giữ chỗ 5 phút & Xác nhận đặt vé (`POST /me/bookings`, `POST /me/bookings/{id}/confirm`)
+- **Happy Path:**
+  1. Khách đã đăng nhập chọn 1–8 ghế trống, nhập thông tin liên hệ + từng hành khách và gửi `POST /me/bookings`.
+  2. Hệ thống khóa `Trip` (`PESSIMISTIC_WRITE`), chạy `expireHolds`, kiểm tra tất cả ghế trống, tính giá qua `FarePricingStrategy` (`BR-09`, `BR-10`), tạo `Booking (HOLDING)` + `Tickets (HOLDING)` với `hold_expires_at = now + 5 phút`.
+  3. Trong vòng 5 phút, khách gọi `POST /me/bookings/{id}/confirm` → hệ thống khóa `Booking`, chuyển đơn & vé sang `CONFIRMED`, ghi `confirmed_at = now` (`BR-11`).
+- **Edge Cases:**
+  - **Concurrency (Double-Booking):** 2 luồng đặt đồng thời cùng 1 ghế → đúng 1 luồng thành công (`200/201`), luồng còn lại nhận `409 Conflict` (nhờ `PESSIMISTIC_WRITE` + Partial Unique Index `uk_tickets_active_seat`), không giữ một phần.
+  - Chọn > 8 hành khách, trùng `seatId` trong cùng request, hoặc `seatId` không thuộc chuyến → `400`/`409` (`BR-08`).
+  - Xác nhận khi đã quá 5 phút (`hold_expires_at <= now`) → commit trạng thái `EXPIRED` cho đơn & vé (`noRollbackFor`), giải phóng ghế và trả `409 Conflict`.
+  - Gọi `/confirm` lặp lại trên đơn đã `CONFIRMED` → idempotent trả về kết quả cũ.
+  - User khác cố xác nhận đơn không phải của mình → `404`/`403`.
+
+### `UC-07`: Xem lịch sử đặt vé & Hủy vé Khách hàng (`GET /me/bookings`, `POST /me/bookings/{id}/cancel`)
+- **Happy Path:**
+  1. Khách mở danh sách đơn (`GET /me/bookings`) và xem chi tiết vé điện tử (`GET /me/bookings/{id}`).
+  2. Khách bấm hủy đơn đang `HOLDING`/`CONFIRMED` → hệ thống chuyển `Booking` & `Tickets` sang `CANCELLED`, ghế lập tức trở về `available = true` (`BR-12`).
+- **Edge Cases:**
+  - Hủy đơn đã `EXPIRED` → trả `409 Conflict`.
+  - Hủy lại đơn đã `CANCELLED` → idempotent trả `200 OK`.
+
+### `UC-15`: Quản lý Đơn đặt 7 tab & Khách hàng Admin (`GET /bus-companies/{id}/bookings`, `.../customers`)
+- **Happy Path:**
+  1. Admin mở màn Đơn đặt → `GET /bus-companies/{id}/bookings` trả gộp `{ page, statusCounts (7 tab), statistics }` trong 1 API (`BR-24`).
+  2. Admin lọc theo `viewStatus`, `customerId` (từ màn Khách hàng), `departureFrom`/`departureTo`, `fromDate`/`toDate`, `routeId`, `tripId`, `q` → cả `page` và `statusCounts` đều lọc đồng bộ theo `baseSpec`.
+  3. Admin hủy đơn kèm `reason` bắt buộc → ghi `cancelled_by`, `cancelled_at`, `cancellation_reason` và giải phóng ghế.
+- **Edge Cases:**
+  - Lọc theo `customerId` → chỉ hiển thị đơn và số đếm tab của đúng khách hàng đó trong hãng.
+  - Đơn `HOLDING` đã quá `hold_expires_at` → Strategy tự động xếp vào tab `EXPIRED` thay vì `HOLDING`.
+  - Admin hủy đơn bỏ trống `reason` hoặc quá 500 ký tự → `400 Bad Request`; hủy đơn `EXPIRED` → `409 Conflict`.
+  - Admin hãng A gọi API đơn đặt/khách hàng của hãng B → `403 Forbidden` (`BR-04`).
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Đặt 2 ghế hợp lệ → tạo 1 `Booking (HOLDING)` + 2 `Tickets (HOLDING)`, `hold_expires_at = now + 5p`, `quotedTotalAmount = 2 * fareAmount`.
 - [ ] **Concurrency Test (Double-Booking):** 2 thread đồng thời gọi `POST /me/bookings` cho cùng 1 ghế → đúng 1 thread trả `200`, 1 thread trả `409 Conflict`.

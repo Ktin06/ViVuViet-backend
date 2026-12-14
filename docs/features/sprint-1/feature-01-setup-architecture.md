@@ -72,7 +72,7 @@ com.example.vivuviet
 
 ---
 
-## 3. Acceptance Criteria (Tiêu chí hoàn thành)
+## 3. Acceptance Criteria
 
 - [ ] `docker compose up` khởi động được PostgreSQL + Spring Boot và trả `200 OK` tại `/swagger-ui.html`.
 - [ ] `./mvnw test` chạy pass `contextLoads()` với profile `test`.

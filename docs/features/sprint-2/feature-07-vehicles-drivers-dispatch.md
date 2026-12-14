@@ -85,7 +85,42 @@
 
 ---
 
-## 4. Test Cases bắt buộc
+## 4. User Flow
+
+### `UC-13`: Quản lý Xe, Sơ đồ ghế, Giấy tờ & Tài xế (`.../vehicles`, `.../drivers`)
+- **Happy Path:**
+  1. Admin tạo xe (tự động upsert giấy tờ `INSPECTION` nếu gửi `inspectionExpiresOn`), cấu hình sơ đồ ghế 1 tầng tại chỗ trên `seat_layouts`, cập nhật đủ 4 loại giấy tờ (`BR-21`).
+  2. Admin tạo tài xế mới → sinh mật khẩu tạm `SecureRandom` trả 1 lần duy nhất (`BR-22`), khóa/mở khóa hoặc đặt lại mật khẩu (tự thu hồi toàn bộ `auth_sessions`).
+- **Edge Cases:**
+  - Trùng biển số chuẩn hóa (`plate_normalized`) trong hãng, cấu hình ghế cho xe `RETIRED`, trùng `seatCode` hoặc `(rowNo, columnNo)` → `400`/`409`.
+  - Ngày hết hạn giấy tờ `expiresOn < issuedOn` → `400 Bad Request`.
+  - Xóa xe đã từng được phân công chuyến → chặn `409` (hướng dẫn chuyển `RETIRED`).
+  - Trùng SĐT, email, `licenseNumber` khi tạo tài xế, hoặc 1 user có > 1 `driver_profiles` → chặn `409` (`BR-13`).
+
+### `UC-14`: Phân công Xe & Tài xế (`PUT .../trips/{tripId}/assignment`)
+- **Happy Path:**
+  1. Admin chọn xe `ACTIVE` và tài xế `ACTIVE` cùng hãng không trùng khung giờ `[departureAt, expectedArrivalAt]` (`BR-23`).
+  2. Hệ thống đánh dấu phân công cũ (nếu có) sang `REPLACED`, lưu phân công mới vào 2 bảng 4NF và bắn Observer `ASSIGNED`.
+- **Edge Cases:**
+  - Phân công cho chuyến đã `COMPLETED`/`CANCELLED` → `409 Conflict`.
+  - Xe hoặc tài xế bị trùng lịch với chuyến `SCHEDULED`/`IN_PROGRESS` khác → `409 Conflict`.
+  - Đổi sang xe có sơ đồ ghế khác khi chuyến đã có `bookings` → `409 Conflict`.
+
+### `UC-08`, `UC-09`, `UC-10`, `UC-11`: Vận hành của Tài xế (`GET/POST/PATCH /me/driver-*`)
+- **Happy Path:**
+  1. Tài xế xem danh sách chuyến (`/me/driver-trips`) và thông tin xe + giấy tờ (`/me/driver-vehicle`).
+  2. Tài xế chấp nhận phân công (`ASSIGNED → ACCEPTED`), cập nhật chuẩn bị (`PREPARING → ARRIVED`) (`BR-14`).
+  3. Tài xế bấm Khởi hành (`SCHEDULED → IN_PROGRESS`), điểm danh khách (`WAITING_PICKUP → PICKED_UP → DROPPED_OFF`), xác nhận thu tiền mặt (`ticket_collections`), báo sự cố nếu phát sinh (`OPEN`), và Hoàn thành chuyến (`IN_PROGRESS → COMPLETED`) (`BR-15`..`BR-18`).
+- **Edge Cases:**
+  - Tài xế tự sửa thông tin GPLX (`licenseNumber/Class/ExpiresOn`) qua `/me/driver-profile` → `403 Forbidden` (`BR-13`).
+  - Từ chối phân công thiếu `reason`, hoặc nhận/từ chối khi không ở trạng thái `ASSIGNED` → `400`/`409`.
+  - Khởi hành sớm quá 60 phút, `actualAt > now + 1p`, hoặc `actual_arrival_at < actual_departure_at` → `400`/`409`.
+  - Thu tiền mặt lặp lại **cùng số tiền** → idempotent `200`; gọi lặp **khác số tiền** → `409 Conflict` (`BR-17`).
+  - Điểm danh hành khách khi chuyến chưa `IN_PROGRESS` hoặc báo sự cố trên chuyến không được phân công → `403`/`409`.
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Cấu hình sơ đồ ghế 2 lần liên tiếp cho 1 xe → trong DB chỉ có đúng 1 `seat_layouts` (không sinh rác mồ côi).
 - [ ] Tạo xe có `inspectionExpiresOn` → tự động tạo bản ghi `vehicle_documents (INSPECTION)` và trả khớp trên cả 2 API.

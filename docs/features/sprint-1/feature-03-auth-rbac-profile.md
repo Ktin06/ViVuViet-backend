@@ -60,7 +60,41 @@
 
 ---
 
-## 4. Test Cases bắt buộc
+## 4. User Flow
+
+### `UC-01`: Đăng ký tài khoản (`POST /auth/register`)
+- **Happy Path:**
+  1. Khách vãng lai nhập `fullName`, `phone`, `email`, `password` và gửi đăng ký.
+  2. Hệ thống chuẩn hóa `email` (lowercase) và `phone` (bỏ khoảng trắng/dấu gạch), kiểm tra không trùng lặp (`BR-01`).
+  3. Hệ thống hash mật khẩu bằng `BCrypt`, tạo bản ghi `users` với `account_status = ACTIVE` (`BR-02`) và trả `200/201`.
+- **Edge Cases:**
+  - Trùng `phone` hoặc `email` (kể cả khác hoa/thường hoặc có dấu cách) → trả `409 Conflict` (`USER_EXITS`).
+  - Thiếu trường bắt buộc, `phone` < 9 chữ số hoặc `email` sai định dạng → trả `400 Bad Request`.
+
+### `UC-02`: Đăng nhập, Refresh Token & Đăng xuất (`POST /auth/{login,refresh,logout}`)
+- **Happy Path:**
+  1. Người dùng gửi `identifier` (SĐT hoặc Email) + `password` → xác thực BCrypt và kiểm tra `account_status = ACTIVE`.
+  2. Hệ thống phát cặp `accessToken` + `refreshToken`, lưu SHA-256 hash vào `auth_sessions`, trả gộp `user + authorities[] + companies[]` trong 1 API (`BR-03`).
+  3. Khi `accessToken` hết hạn, client gọi `/auth/refresh` → thu hồi session cũ (`revoked_at = now`) và nhận cặp token mới.
+  4. Khi đăng xuất (`/auth/logout`), hệ thống thu hồi `auth_sessions` và lưu `accessToken` vào `blacklist_tokens`.
+- **Edge Cases:**
+  - Sai mật khẩu hoặc không tìm thấy `identifier` → trả `401 Unauthorized`.
+  - Tài khoản bị khóa/đình chỉ (`account_status != ACTIVE`) → trả `403 Forbidden` (`USER_DEACTIVATE`).
+  - Dùng lại `refreshToken` đã thu hồi hoặc hết hạn → trả `401` (`INVALID_TOKEN`).
+  - Dùng lại `accessToken` sau khi đã logout (nằm trong `blacklist_tokens`) hoặc JWT bị sửa chữ ký/hết hạn → bị chặn `401`.
+  - Gọi API khác nhà xe hoặc sai vai trò (`COMPANY_ADMIN:<companyId>` / `DRIVER:<companyId>`) → bị chặn `403 Forbidden` (`BR-04`).
+
+### `UC-03`: Quản lý hồ sơ cá nhân (`GET/PATCH /me/profile`)
+- **Happy Path:**
+  1. Người dùng đã đăng nhập gọi `GET /me` để xem hồ sơ, sau đó gửi `PATCH /me/profile` cập nhật từng phần (`fullName`, `email`, `phone`).
+  2. Hệ thống kiểm tra hợp lệ, lưu thông tin mới; nếu đổi `phone` thì reset `phone_verified_at = null` (`BR-05`).
+- **Edge Cases:**
+  - Đổi `phone` hoặc `email` trùng với user khác → trả `409 Conflict`.
+  - Gửi trường `null` → giữ nguyên giá trị cũ (partial update).
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Đăng ký thành công → đăng nhập bằng SĐT và bằng Email đều thành công, trả kèm `user` + `companies[]`.
 - [ ] Đăng ký trùng SĐT hoặc trùng Email → trả `409` (`code = 3`).

@@ -63,4 +63,6 @@ Bao gồm:
 - [API_CONTRACT_OPTIMIZED.md](API_CONTRACT_OPTIMIZED.md) — Đặc tả API tối ưu cho 3 Frontend
 - [CODING_CONVENTIONS.md](CODING_CONVENTIONS.md) — Quy tắc code & Convention Backend
 - [BACKEND_FEATURES_AND_BUSINESS_RULES.md](BACKEND_FEATURES_AND_BUSINESS_RULES.md) — Tổng hợp tính năng & Business Rules
-- [docs/features/README.md](docs/features/README.md) — Đặc tả chi tiết 8 Feature theo 2 Sprint
+- [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md) — Đặc tả phân cấp theo ID (`FN → UC → US → AC / BR → TC`), Happy Path / Edge Cases & Ma trận Truy xuất 2 chiều (RTM)
+- [tests/cases/functional-and-e2e.md](tests/cases/functional-and-e2e.md) — Đặc tả ca kiểm thử Unit & E2E (kèm truy xuất ngược `TC → AC → US → BR`)
+- [docs/features/README.md](docs/features/README.md) — Đặc tả chi tiết Feature theo Sprint

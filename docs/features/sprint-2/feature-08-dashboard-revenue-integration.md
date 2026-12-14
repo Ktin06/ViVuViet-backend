@@ -58,7 +58,22 @@
 
 ---
 
-## 4. Test Cases & Tiêu chí bàn giao Sprint 2 (Final Increment)
+## 4. User Flow
+
+### `UC-17`: Xem Dashboard Tổng quan & Đối soát Doanh thu (`GET .../dashboard/overview`, `GET .../reports/revenue/overview`)
+- **Happy Path:**
+  1. Admin mở màn Tổng quan → `GET .../dashboard/overview` nhận kỳ `[from, to]` (mặc định theo timezone nhà xe), tự động tính kỳ liền trước và trả gộp 6 khối (`summary`, `tripPoints`, `todayTrips` kèm `lateMinutes`, `topDrivers`, `topRoutes` kèm `occupancyRate`, `openIncidents` kèm `ageMinutes`) trong 1 API (`BR-26`).
+  2. Admin mở màn Doanh thu → `GET .../reports/revenue/overview` trả gộp `report` (giá trị vé `CONFIRMED`), `analytics` & `byRoute` (thực thu từ `ticket_collections`), và `reconciliation` (`expectedRevenue`, `collectedRevenue`, `driverWage`, `difference`, `mismatchedTrips`).
+- **Edge Cases:**
+  - Truyền `from > to` → trả `400 Bad Request`.
+  - Kỳ liền trước có tổng giá trị = `0` → trả `*ChangePct = null` (tránh lỗi chia cho 0).
+  - Tuyến có `totalSeats = 0` → `occupancyRate = null`.
+  - Tài xế thu tiền lệch với tổng giá vé `CONFIRMED` → `difference != 0` và chuyến được cộng vào `mismatchedTrips`.
+  - Admin hãng A gọi Dashboard/Doanh thu của hãng B → chặn `403 Forbidden` (`BR-04`).
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] `GET .../dashboard/overview` trả đủ 6 khối với đúng số liệu so sánh kỳ trước, `lateMinutes`, `occupancyRate`, `ageMinutes`.
 - [ ] `GET .../reports/revenue/overview` phản ánh đúng `difference` và `mismatchedTrips` ngay sau khi tài xế thu tiền lệch giá vé.

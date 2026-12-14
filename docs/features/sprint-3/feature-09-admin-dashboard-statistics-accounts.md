@@ -78,7 +78,30 @@
 
 ---
 
-## 4. Test Cases & Acceptance Criteria
+## 4. User Flow
+
+### `UC-17`: Xem Dashboard mở rộng 7 khối (kèm `accountStats`) & Đối soát Doanh thu
+- **Happy Path:**
+  1. Admin mở màn Tổng quan → `GET .../dashboard/overview` trả đủ 7 khối (bổ sung `accountStats`: số Admin `ACTIVE`/`SUSPENDED`, Tài xế `ACTIVE`/`LOCKED`, tổng khách hàng & khách mới trong kỳ `[from, to]`) trong 1 API (`BR-26`).
+  2. Admin mở màn Doanh thu → `GET .../reports/revenue/overview` trả giá trị vé, thực thu theo tuyến và bảng đối soát `reconciliation`.
+- **Edge Cases:**
+  - `from > to` → trả `400 Bad Request`; kỳ trước = `0` → `*ChangePct = null`.
+  - Admin hãng A xem Dashboard/Doanh thu của hãng B → `403 Forbidden` (`BR-04`).
+
+### `UC-18`: Quản lý Tài khoản Admin Nhà xe & Anti-Lockout (`.../admins/**`)
+- **Happy Path:**
+  1. Admin xem danh sách Admin kèm `summary` (`total`, `active`, `suspended`) qua `GET .../admins`.
+  2. Admin tạo tài khoản Admin mới (`POST .../admins`) → hệ thống sinh `temporaryPassword` 12 ký tự bằng `SecureRandom` trả 1 lần duy nhất; tài khoản mới đăng nhập được ngay vào `/tong-quan`.
+  3. Admin cập nhật thông tin, khóa/mở khóa (`PATCH .../status`) hoặc reset mật khẩu (`POST .../reset-password`) Admin phụ → hệ thống thu hồi ngay toàn bộ `auth_sessions` cũ (`BR-27`).
+- **Edge Cases:**
+  - **Anti-Lockout:** Tự khóa chính mình (`adminId == currentUser.id`) hoặc khóa `COMPANY_ADMIN` hoạt động cuối cùng của hãng → chặn `409 Conflict`.
+  - Tạo/sửa Admin trùng email hoặc SĐT đã tồn tại trong `users`, hoặc để trống cả email lẫn SĐT → `409`/`400` (`BR-01`).
+  - Admin bị khóa hoặc bị reset mật khẩu dùng lại refresh token cũ gọi `/auth/refresh` → trả `401 Unauthorized`.
+  - Admin hãng A quản lý tài khoản Admin của hãng B → `403 Forbidden` (`BR-04`).
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] `GET /bus-companies/{id}/dashboard/overview` trả đủ 7 khối (bao gồm `accountStats` khớp số lượng Admin, Tài xế, Khách hàng thực tế).
 - [ ] `GET /bus-companies/{id}/reports/revenue/overview` trả đúng `byRoute`, `reconciliation`, `mismatchedTrips` và `%` biến động so với kỳ trước.

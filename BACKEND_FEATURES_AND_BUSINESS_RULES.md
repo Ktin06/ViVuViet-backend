@@ -1,5 +1,7 @@
 # Đặc Tả Tính Năng, Đầu Việc Code & Quy Tắc Nghiệp Vụ Backend (Sprint 1 & Sprint 2)
 
+> **Tổ chức theo ID & Ma trận truy xuất 2 chiều (`FN → UC → US → AC / BR → TC`):** Xem bản đặc tả phân cấp đầy đủ kèm Happy Path / Edge Cases và truy xuất ngược tại [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md).
+
 Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend** (`ViVuViet-frontend-user` — Khách hàng, `ViVuViet-frontend-admin` — Admin Nhà xe, `ViVuViet-frontend-driver` — Tài xế), đối chiếu với lộ trình **2 Sprint (8 Features)** của nhóm, thiết kế Database **4NF (22 bảng + 7 file Flyway)** và đặc tả **API tối ưu (1–2 API / màn hình)** để làm kim chỉ nam code repo Backend mới từ đầu.
 
 ---

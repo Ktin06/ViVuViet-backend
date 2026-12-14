@@ -26,7 +26,7 @@
 
 ---
 
-## 2. Acceptance Criteria (Final Increment)
+## 2. Acceptance Criteria
 
 - [ ] Không còn bất kỳ state tạm (`overrides` sự cố) hay dữ liệu người dùng gõ cứng (`NGUOI_XU_LY_OPTIONS`) nào trong cả 3 Frontend.
 - [ ] Toàn bộ luồng liên thông 3 vai trò chạy thực tế trên cùng 1 DB PostgreSQL 16:
