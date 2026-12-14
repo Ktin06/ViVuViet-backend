@@ -4,20 +4,20 @@
 
 ```mermaid
 flowchart TD
-    Start([Khách chọn chuyến & ghế]) --> ValidateReq{Request hợp lệ\n& Chuyến OPEN?}
+    Start([Khách chọn chuyến & ghế]) --> ValidateReq{Request hợp lệ<br/>& Chuyến OPEN?}
     ValidateReq -->|Không| Err400([Trả 400 / 409])
-    ValidateReq -->|Có| LockSeats["Lock hàng ghế\n(SELECT ... FOR UPDATE)"]
-    LockSeats --> CheckAvail{Tất cả ghế\nAVAILABLE?}
+    ValidateReq -->|Có| LockSeats["Lock hàng ghế<br/>(SELECT ... FOR UPDATE)"]
+    LockSeats --> CheckAvail{Tất cả ghế<br/>AVAILABLE?}
     CheckAvail -->|Không| Err409([Trả 409 SEAT_ALREADY_BOOKED])
-    CheckAvail -->|Có| CalcFare["Tính giá qua\nFarePricingStrategy"]
-    CalcFare --> SaveTx["Lưu Booking + Tickets\nCập nhật TripSeat = BOOKED"]
+    CheckAvail -->|Có| CalcFare["Tính giá qua<br/>FarePricingStrategy"]
+    CalcFare --> SaveTx["Lưu Booking + Tickets<br/>Cập nhật TripSeat = BOOKED"]
     SaveTx --> Ok([Trả 201 BookingResponse])
 
-    CancelStart([Khách/Admin yêu cầu Hủy vé]) --> CheckOwner{Đúng chủ đơn\nhoặc Admin?}
+    CancelStart([Khách/Admin yêu cầu Hủy vé]) --> CheckOwner{Đúng chủ đơn<br/>hoặc Admin?}
     CheckOwner -->|Không| Err403([Trả 403 Forbidden])
-    CheckOwner -->|Có| CheckState{Đơn chưa hủy\n& Chuyến chưa chạy?}
+    CheckOwner -->|Có| CheckState{Đơn chưa hủy<br/>& Chuyến chưa chạy?}
     CheckState -->|Không| ErrState([Trả 409 Invalid State])
-    CheckState -->|Có| Release["Đổi Booking/Ticket = CANCELLED\nGiải phóng TripSeat = AVAILABLE"]
+    CheckState -->|Có| Release["Đổi Booking/Ticket = CANCELLED<br/>Giải phóng TripSeat = AVAILABLE"]
     Release --> CancelOk([Trả 200 OK])
 ```
 
@@ -28,18 +28,18 @@ flowchart TD
 ```mermaid
 flowchart TD
     S([Admin tạo chuyến SCHEDULED]) --> Assign["Phân công Xe & Tài xế"]
-    Assign --> Conflict{Trùng lịch Xe\nhoặc Tài xế?}
+    Assign --> Conflict{Trùng lịch Xe<br/>hoặc Tài xế?}
     Conflict -->|Có| Reject409([409 Schedule Conflict])
-    Conflict -->|Không| Pending["Tạo Assignment PENDING\n& Ghi TripHistoryEvent"]
+    Conflict -->|Không| Pending["Tạo Assignment PENDING<br/>& Ghi TripHistoryEvent"]
     Pending --> DriverResp{Tài xế phản hồi}
-    DriverResp -->|Từ chối| Reassign["Đánh dấu REJECTED\nThông báo Admin phân công lại"]
+    DriverResp -->|Từ chối| Reassign["Đánh dấu REJECTED<br/>Thông báo Admin phân công lại"]
     DriverResp -->|Chấp nhận| Accepted["Assignment = ACCEPTED"]
-    Accepted --> Depart["Tài xế bấm Khởi hành\nTrip = IN_PROGRESS"]
-    Depart --> Boarding["Đón khách (BOARDED / NO_SHOW)\nThu tiền mặt (TicketCollection)"]
+    Accepted --> Depart["Tài xế bấm Khởi hành<br/>Trip = IN_PROGRESS"]
+    Depart --> Boarding["Đón khách (BOARDED / NO_SHOW)<br/>Thu tiền mặt (TicketCollection)"]
     Boarding --> IncidentCheck{Có sự cố?}
-    IncidentCheck -->|Có| ReportInc["Tạo TripIncident (OPEN)\nAdmin tiếp nhận & xử lý"]
+    IncidentCheck -->|Có| ReportInc["Tạo TripIncident (OPEN)<br/>Admin tiếp nhận & xử lý"]
     ReportInc --> Finish
-    IncidentCheck -->|Không| Finish["Tài xế bấm Hoàn thành\nTrip = COMPLETED"]
+    IncidentCheck -->|Không| Finish["Tài xế bấm Hoàn thành<br/>Trip = COMPLETED"]
     Finish --> End([Kết thúc chuyến])
 ```
 
@@ -50,13 +50,53 @@ flowchart TD
 ```mermaid
 flowchart TD
     Start([Admin gửi yêu cầu thao tác tài khoản]) --> Action{Loại thao tác?}
-    Action -->|Tạo mới| CheckDup{Email/SĐT đã có\ntrong công ty?}
+    Action -->|Tạo mới| CheckDup{Email/SĐT đã có<br/>trong công ty?}
     CheckDup -->|Có| ErrDup([409 Conflict])
-    CheckDup -->|Không| CreateAdmin["Tạo/gắn User + CompanyMember\nGán role ADMIN + Trả mật khẩu tạm"]
+    CheckDup -->|Không| CreateAdmin["Tạo/gắn User + CompanyMember<br/>Gán role ADMIN + Trả mật khẩu tạm"]
 
-    Action -->|Khóa / Vô hiệu hóa| SelfCheck{Tự khóa chính mình\nhoặc Admin ACTIVE cuối cùng?}
+    Action -->|Khóa / Vô hiệu hóa| SelfCheck{Tự khóa chính mình<br/>hoặc Admin ACTIVE cuối cùng?}
     SelfCheck -->|Có| ErrLockout([409 CANNOT_LOCK_LAST_ADMIN])
-    SelfCheck -->|Không| LockAdmin["Cập nhật status = INACTIVE\nThu hồi toàn bộ auth_sessions"]
+    SelfCheck -->|Không| LockAdmin["Cập nhật status = INACTIVE<br/>Thu hồi toàn bộ auth_sessions"]
 
-    Action -->|Reset mật khẩu| ResetPwd["Cập nhật BCrypt password mới\nThu hồi toàn bộ auth_sessions đang mở"]
+    Action -->|Reset mật khẩu| ResetPwd["Cập nhật BCrypt password mới<br/>Thu hồi toàn bộ auth_sessions đang mở"]
+```
+
+---
+
+## AD-04: Luồng Đăng nhập, Refresh Token & Đăng xuất Blacklist
+
+```mermaid
+flowchart TD
+    Start([Người dùng gửi yêu cầu Auth]) --> Flow{Loại thao tác?}
+
+    Flow -->|Đăng nhập| FindUser["Tìm User theo Email/SĐT<br/>Kiểm tra mật khẩu BCrypt"]
+    FindUser --> ValidCred{Thông tin đúng &<br/>User ACTIVE?}
+    ValidCred -->|Không| Err401([Trả 401 Unauthorized])
+    ValidCred -->|Có| IssueToken["Sinh Access Token JWT (jti)<br/>Tạo bản ghi auth_sessions"]
+    IssueToken --> LoginOk([Trả 200 TokenResponse])
+
+    Flow -->|Refresh Token| CheckSession{Session tồn tại,<br/>chưa thu hồi & còn hạn?}
+    CheckSession -->|Không| ErrRefresh([Trả 401 Invalid Refresh Token])
+    CheckSession -->|Có| Rotate["Xoay vòng Refresh Token<br/>Sinh Access Token mới"]
+    Rotate --> RefreshOk([Trả 200 TokenResponse])
+
+    Flow -->|Đăng xuất| Blacklist["Thêm jti vào blacklist_tokens<br/>Đánh dấu auth_sessions.revoked_at"]
+    Blacklist --> LogoutOk([Trả 200 Logged out])
+```
+
+---
+
+## AD-05: Luồng Báo cáo & Xử lý Sự cố chuyến xe (Tài xế → Quản trị)
+
+```mermaid
+flowchart TD
+    Start([Tài xế phát sinh sự cố trên chuyến]) --> Submit["Gửi POST /me/driver-trips/{tripId}/incidents<br/>(Loại sự cố, mức độ, mô tả)"]
+    Submit --> CreateInc["Tạo TripIncident (status = OPEN)<br/>Phát TripStateChangedEvent"]
+    CreateInc --> AdminView["Quản trị xem danh sách<br/>GET /bus-companies/{companyId}/incidents"]
+    AdminView --> StartHandle["Chọn Bắt đầu xử lý<br/>PATCH .../incidents/{incidentId}/start"]
+    StartHandle --> InProgress["Cập nhật status = IN_PROGRESS<br/>Gán handledBy, handlingStartedAt"]
+    InProgress --> Fix["Đội vận hành khắc phục thực tế<br/>& cập nhật phương án xử lý"]
+    Fix --> Resolve["Chọn Hoàn tất xử lý<br/>PATCH .../incidents/{incidentId}/resolve"]
+    Resolve --> Closed["Cập nhật status = RESOLVED<br/>Lưu resolutionAction, resolutionNote & Event"]
+    Closed --> End([Đóng sự cố & Lưu vết lịch sử])
 ```
