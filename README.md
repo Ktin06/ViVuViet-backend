@@ -66,3 +66,27 @@ Bao gồm:
 - [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md) — Đặc tả phân cấp theo ID (`FN → UC → US → AC / BR → TC`), Happy Path / Edge Cases & Ma trận Truy xuất 2 chiều (RTM)
 - [tests/cases/functional-and-e2e.md](tests/cases/functional-and-e2e.md) — Đặc tả ca kiểm thử Unit & E2E (kèm truy xuất ngược `TC → AC → US → BR`)
 - [docs/features/README.md](docs/features/README.md) — Danh mục đặc tả 3 Sprint (tách chuẩn `docs/setup-architecture/`, `docs/database/`, `docs/features/`, `docs/integration/`)
+- [docs/diagrams/deployment-diagram.md](docs/diagrams/deployment-diagram.md) — Sơ đồ triển khai hạ tầng Production (Render + Cloudflare Pages) & Local Docker
+
+---
+
+## 6. Triển khai thực tế (Production Deployment — Render + Cloudflare Pages)
+
+Hệ thống **ViVuViet** được triển khai live theo kiến trúc **Backend trên Render (Free Tier)** và **3 cổng Frontend Next.js Static Export (`out/`) trên Cloudflare Pages**:
+
+| Thành phần | URL triển khai thực tế | Nền tảng |
+|---|---|---|
+| **Backend API** | https://vivuviet-backend-abq6.onrender.com/ | Render Web Service (Free Tier) |
+| **Backend Swagger UI** | https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html | Render Free Tier (**mở trước để đánh thức server**) |
+| **Frontend Hành khách (`user`)** | https://vivuviet-frontend-user.pages.dev/ | Cloudflare Pages |
+| **Frontend Quản trị (`admin`)** | https://vivuviet-frontend-admin.pages.dev/ | Cloudflare Pages |
+| **Frontend Tài xế (`driver`)** | https://vivuviet-frontend-driver.pages.dev/ | Cloudflare Pages |
+
+> **Lưu ý cho giảng viên / người dùng thử nghiệm (Render Free Tier Cold-Start):**
+> Backend triển khai trên **Render Free Tier** (server không bật 24/7, tự ngủ khi không có request). Vui lòng mở trước trang **Swagger UI** (`https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html`) và **đợi server khởi động xong (khoảng 30–60 giây cho đến khi Swagger UI tải hoàn tất)** rồi mới truy cập vào 3 cổng Frontend trên Cloudflare Pages (`user`, `admin`, `driver`) để sử dụng ổn định.
+
+### Tài khoản Demo nhanh (mật khẩu chung: `Password123!`)
+
+- **Admin Nhà xe (`COMPANY_ADMIN`):** `admin@vivuviet.vn`
+- **Tài xế (`DRIVER`):** `driver1@vivuviet.vn` / `driver2@vivuviet.vn`
+- **Khách hàng (`CUSTOMER`):** `customer1@vivuviet.vn` / `customer2@vivuviet.vn`
