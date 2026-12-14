@@ -1,0 +1,66 @@
+# ViVuViet Backend (4NF + Flyway + Spring Boot 4)
+
+Backend hệ thống đặt vé & điều hành xe khách **ViVuViet**, phục vụ đồng thời 3 Frontend:
+- **Khách hàng (`Design/nmcnpm`)**
+- **Quản trị Nhà xe (`nmcnpm-admin`)**
+- **Ứng dụng Tài xế (`locdz`)**
+
+## 1. Kiến trúc & Điểm nổi bật
+
+- **Cơ sở dữ liệu chuẩn 4NF (22 bảng):** Quản lý hoàn toàn qua **7 file Flyway Migration (`V1..V7`)** + `spring.jpa.hibernate.ddl-auto=validate`, Partial Unique Index chống đặt trùng ghế (`uk_tickets_active_seat`), và 5 PostgreSQL Trigger bảo toàn toàn vẹn nghiệp vụ (bao gồm ràng buộc **1 tài xế – 1 nhà xe duy nhất**).
+- **5 Design Patterns chuẩn chỉnh:**
+  1. **Singleton:** Spring IoC stateless beans (`JwtService`, Services, Repositories).
+  2. **MVC Architecture:** Tách lớp rõ ràng `Controller → Service → Repository → Entity`.
+  3. **Repository Pattern:** 22 Spring Data JPA Repositories + `JpaSpecificationExecutor`.
+  4. **Strategy Pattern:** `FarePricingStrategy` (`TripFarePricingStrategy`, `HolidaySurchargeFareStrategy`) và `BookingViewFilterStrategy` (7 chiến lược lọc 7 tab `BookingViewStatus`).
+  5. **Observer Pattern:** `ApplicationEventPublisher` + `TripStateChangedEvent` + `TripHistoryEventListener` tự động ghi nhật ký `trip_history_events`.
+- **Tối ưu API (1–2 API / màn hình):** Mọi request/response chuẩn hóa theo `{ "wsRequest": ... }` và `{ "code": 0, "message": "...", "wsResponse": ... }`.
+
+---
+
+## 2. Chạy nhanh với Docker (Khuyến nghị)
+
+```bash
+docker compose up --build -d
+```
+
+- **Backend API:** `http://localhost:8080`
+- **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **Health Check:** `http://localhost:8080/health`
+- **PostgreSQL 16:** `localhost:5433` (DB: `vivuviet`, User/Pass: `postgres` / `postgres`)
+
+---
+
+## 3. Tài khoản Demo (`DemoDataSeeder`)
+
+Mật khẩu mặc định cho tất cả tài khoản demo: **`Password123!`**
+
+| Vai trò | Email | Số điện thoại | Ghi chú |
+|---|---|---|---|
+| **Admin Nhà xe** | `admin@vivuviet.vn` | `0901000001` | Quản trị `ViVuViet Express` |
+| **Tài xế 1** | `driver1@vivuviet.vn` | `0902000001` | Mã NV `TX-001`, hạng D2 |
+| **Tài xế 2** | `driver2@vivuviet.vn` | `0902000002` | Mã NV `TX-002`, hạng E |
+| **Khách hàng 1** | `customer1@vivuviet.vn` | `0903000001` | Có vé mẫu trên chuyến đang chạy |
+| **Khách hàng 2** | `customer2@vivuviet.vn` | `0903000002` | Có vé mẫu trên chuyến đã hoàn thành |
+
+---
+
+## 4. Chạy bộ kiểm thử tự động
+
+```bash
+./mvnw test
+```
+
+Bao gồm:
+- `ViVuVietApplicationTests`: Smoke test khởi động Spring Context.
+- `AuthAndTripIntegrationTests`: Luồng Sprint 1 (Register, Login 1-API, Refresh Rotation, Logout Blacklist, Route, Trip, Assign, Publish, Public Search, Observer History).
+- `Sprint2BookingDriverDashboardTests`: Luồng Sprint 2 (Vehicle + Auto Inspection Document, In-place SeatLayout, Driver Admin + 403 License Guard, **2-Thread Concurrency Double-Booking Test**, Strategy Pattern 7-tab `statusCounts`, Driver App `locdz` + Idempotent/Conflict `collect-payment` + `PASSENGER_NO_SHOW`, Dashboard Overview 1-API, Revenue & Reconciliation Overview 1-API).
+
+---
+
+## 5. Tài liệu kỹ thuật trong Repo
+
+- [API_CONTRACT_OPTIMIZED.md](API_CONTRACT_OPTIMIZED.md) — Đặc tả API tối ưu cho 3 Frontend
+- [CODING_CONVENTIONS.md](CODING_CONVENTIONS.md) — Quy tắc code & Convention Backend
+- [BACKEND_FEATURES_AND_BUSINESS_RULES.md](BACKEND_FEATURES_AND_BUSINESS_RULES.md) — Tổng hợp tính năng & Business Rules
+- [docs/features/README.md](docs/features/README.md) — Đặc tả chi tiết 8 Feature theo 2 Sprint
