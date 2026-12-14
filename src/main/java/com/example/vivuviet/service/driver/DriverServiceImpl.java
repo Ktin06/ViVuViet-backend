@@ -41,6 +41,7 @@ import com.example.vivuviet.repository.vehicle.VehicleDocumentRepository;
 import com.example.vivuviet.service.vehicle.VehicleServiceImpl;
 import com.example.vivuviet.util.Enums.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -72,6 +73,9 @@ public class DriverServiceImpl implements DriverService {
     private final CompanyDriverServiceImpl companyDriverService;
     private final VehicleServiceImpl vehicleService;
     private final ApplicationEventPublisher eventPublisher;
+
+    @Value("${app.trip.max-early-departure-minutes:60}")
+    private long maxEarlyDepartureMinutes = 0;
 
     @Override
     @Transactional(readOnly = true)
@@ -241,6 +245,14 @@ public class DriverServiceImpl implements DriverService {
             }
             if (assignment.getAssignmentStatus() == DriverAssignmentStatus.ASSIGNED) {
                 throw ApplicationException.conflict("Vui lòng xác nhận nhận chuyến trước khi xuất bến");
+            }
+            if (maxEarlyDepartureMinutes > 0 && trip.getDepartureAt() != null) {
+                OffsetDateTime earliestAllowed = trip.getDepartureAt().minusMinutes(maxEarlyDepartureMinutes);
+                if (now.isBefore(earliestAllowed)) {
+                    throw ApplicationException.conflict(
+                            "Chưa đến thời điểm được phép xuất bến (chỉ được xuất bến trước giờ khởi hành tối đa "
+                                    + maxEarlyDepartureMinutes + " phút)");
+                }
             }
             trip.setStatus(TripStatus.IN_PROGRESS);
             trip.setSalesStatus(TripSalesStatus.CLOSED);

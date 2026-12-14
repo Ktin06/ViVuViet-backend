@@ -232,7 +232,7 @@ class Sprint2BookingDriverDashboardTests {
         UUID routeId = UUID.fromString(objectMapper.readTree(routeRes.getResponse().getContentAsString())
                 .path("wsResponse").path("id").asText());
 
-        OffsetDateTime dep = OffsetDateTime.now(ZoneOffset.ofHours(7)).plusHours(3);
+        OffsetDateTime dep = OffsetDateTime.now(ZoneOffset.ofHours(7)).plusMinutes(45);
         MvcResult tripRes = mockMvc.perform(post("/bus-companies/" + company.getId() + "/trips")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)

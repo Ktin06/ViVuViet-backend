@@ -78,7 +78,7 @@
 ### 3.4. Vận hành của Tài xế (`ViVuViet-frontend-driver`)
 1. **Nhận / Từ chối:** Chỉ khi `trip.status == SCHEDULED` và `assignment_status == ASSIGNED`; từ chối bắt buộc có `reason`.
 2. **Chuẩn bị:** Chỉ khi `trip.status == SCHEDULED`, chuyển tuần tự `ACCEPTED → PREPARING → ARRIVED`.
-3. **Tiến độ chuyến:** `SCHEDULED → IN_PROGRESS` (ghi `actual_departure_at`) → `COMPLETED` (ghi `actual_arrival_at >= actual_departure_at`; `actualAt <= now + 1 phút`). Lưu ý: khi `trip.status == COMPLETED`, DTO vẫn trả `assignmentStatus = "COMPLETED"` cho FE tương thích.
+3. **Tiến độ chuyến:** `SCHEDULED → IN_PROGRESS` (chỉ cho phép xuất bến trước `departureAt` tối đa `app.trip.max-early-departure-minutes` phút, mặc định `60` phút; nếu sớm hơn trả `409 Conflict`; ghi `actual_departure_at`) → `COMPLETED` (ghi `actual_arrival_at >= actual_departure_at`; `actualAt <= now + 1 phút`). Lưu ý: khi `trip.status == COMPLETED`, DTO vẫn trả `assignmentStatus = "COMPLETED"` cho FE tương thích.
 4. **Đón/trả khách:** Chỉ khi `trip.status == IN_PROGRESS` và `ticket.status == CONFIRMED`. Luồng hợp lệ: `WAITING_PICKUP → PICKED_UP | NO_SHOW`; `PICKED_UP → DROPPED_OFF`.
 5. **Thu tiền mặt (`ticket_collections`):** `collectedAmount > 0`; chỉ thu trên vé `CONFIRMED` của chuyến `SCHEDULED / IN_PROGRESS / COMPLETED`. Mỗi vé chỉ ghi **1 biên nhận duy nhất** (gọi lặp cùng số tiền → trả lại kết quả cũ; gọi khác số tiền → `409 Conflict`).
 6. **Hồ sơ tài xế:** Tài xế chỉ được tự sửa `employeeCode`; gửi `licenseNumber / licenseClass / licenseExpiresOn` → `403 Forbidden`.

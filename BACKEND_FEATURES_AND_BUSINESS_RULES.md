@@ -213,7 +213,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - **Cập nhật chuẩn bị (`/assignment-status`):** Chỉ trước khi xuất bến (`trip.status = SCHEDULED`), chuyển tuần tự `ACCEPTED → PREPARING → ARRIVED`.
    - **Xuất bến & Hoàn thành (`/status`):**
      - `actualAt` mặc định `now`, không được vượt quá `now + 1 phút`.
-     - Xuất bến: `SCHEDULED → IN_PROGRESS` (yêu cầu phân công đã được tài xế nhận), ghi `actual_departure_at`, bắn sự kiện `STARTED`.
+     - Xuất bến: `SCHEDULED → IN_PROGRESS` (yêu cầu phân công đã được tài xế nhận), chỉ cho phép xuất bến trước `departureAt` tối đa `app.trip.max-early-departure-minutes` phút (mặc định `60` phút; nếu sớm hơn trả `409 Conflict`), ghi `actual_departure_at`, bắn sự kiện `STARTED`.
      - Hoàn thành: `IN_PROGRESS → COMPLETED`, kiểm tra `actual_arrival_at >= actual_departure_at`, ghi `actual_arrival_at`, bắn sự kiện `COMPLETED`.
    - **Đón / Trả hành khách (`/passengers/{ticketId}/status`):**
      - Chỉ thao tác khi chuyến `IN_PROGRESS` và vé `CONFIRMED`.
