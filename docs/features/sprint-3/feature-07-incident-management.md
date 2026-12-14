@@ -1,8 +1,8 @@
-# Feature 6 (Sprint 3): Xử lý & Đóng Sự cố Chuyến xe cho Admin
+# Feature 07: Xử lý & Đóng Sự cố Chuyến xe cho Admin
 
 - **Sprint:** Sprint 3 (Tính năng nâng cao & Quản trị)
 - **Mã công việc:** `3.2`
-- **Phụ thuộc:** Feature 2 (`V5`, `V7`), Feature 7 (Tài xế báo sự cố `POST /me/driver-trips/{tripId}/incidents`), Feature 5 Sprint 3 (`GET /bus-companies/{companyId}/admins`)
+- **Phụ thuộc:** Database (`1.2` — `V5`, `V7`), Feature 04 (Tài xế báo sự cố `POST /me/driver-trips/{tripId}/incidents`), Feature 06 (`GET /bus-companies/{companyId}/admins`)
 - **Frontend tích hợp:** `ViVuViet-frontend-admin` (`/chuyen` — badge sự cố, `chuyen-detail-drawer.tsx`, `chuyen-suco-xu-ly-modal.tsx`, `chuyen-suco-ket-qua-modal.tsx`; `/tong-quan` — khối `openIncidents`)
 
 ---
@@ -48,7 +48,7 @@ Qua rà soát toàn bộ 25 màn hình của 3 repo Frontend (`ViVuViet-frontend
 | `GET /bus-companies/{companyId}/trips/{tripId}` | Chi tiết chuyến (tối ưu sẵn) | `TripDetailResponse` trả kèm `incidents: TripIncidentResponse[]` |
 | `PATCH /bus-companies/{companyId}/trips/{tripId}/incidents/{incidentId}/start` | Bắt đầu xử lý sự cố (`chuyen-suco-xu-ly-modal`) | Body `{ wsRequest: { assignedToUserId, plannedAction, handlingNote? } }` → trả `TripIncidentResponse` |
 | `PATCH /bus-companies/{companyId}/trips/{tripId}/incidents/{incidentId}/resolve` | Ghi nhận kết quả & đóng sự cố (`chuyen-suco-ket-qua-modal`) | Body `{ wsRequest: { actualAction, resolutionNote } }` → trả `TripIncidentResponse` |
-| `GET /bus-companies/{companyId}/admins` | Lấy danh sách nhân sự xử lý thay cho `NGUOI_XU_LY_OPTIONS` cứng | Từ Feature 5 Sprint 3 (`3.1`) |
+| `GET /bus-companies/{companyId}/admins` | Lấy danh sách nhân sự xử lý thay cho `NGUOI_XU_LY_OPTIONS` cứng | Từ Feature 06 (`3.1`) |
 
 ### Cấu trúc `TripIncidentResponse`
 ```json

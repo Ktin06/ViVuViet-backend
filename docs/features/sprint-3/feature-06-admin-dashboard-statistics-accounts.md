@@ -1,11 +1,11 @@
-# Feature 5 (Sprint 3): Admin Dashboard, Thống kê & Quản lý Tài khoản Admin
+# Feature 06: Admin Dashboard, Thống kê & Quản lý Tài khoản Admin
 
 - **Sprint:** Sprint 3 (Tính năng nâng cao & Quản trị)
 - **Mã công việc:** `3.1` (`3.1.1` Backend, `3.1.2` Frontend/UI)
 - **Story Points:** 12 (`3.1.1`: 6 SP | `3.1.2`: 4 SP | Kiểm thử/Tích hợp: 2 SP)
 - **Thời gian:** 24/11/2026 – 29/11/2026 (6 ngày; Backend `3.1.1`: 24/11 – 26/11)
 - **Phụ trách Backend (`3.1.1`):** Lại Quốc Minh, Đỗ Lê Hoàng
-- **Phụ thuộc:** Feature 2 (`V1`, `V2`, `V5`, `V6`), Feature 3 (Auth/RBAC), Feature 6, Feature 7, Feature 8
+- **Phụ thuộc:** Database (`1.2` — `V1`, `V2`, `V5`, `V6`), Feature 01 (Auth/RBAC), Feature 03, Feature 04, Feature 05
 - **Frontend tích hợp (`3.1.2`):** `ViVuViet-frontend-admin` (`/tong-quan`, `/doanh-thu`, `/tai-khoan-admin`)
 
 ---

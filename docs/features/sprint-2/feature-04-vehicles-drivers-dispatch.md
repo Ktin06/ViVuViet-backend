@@ -1,9 +1,9 @@
-# Feature 7: Quản lý Xe, Sơ đồ ghế, Giấy tờ, Tài xế, Phân công & Điều hành Tài xế
+# Feature 04: Quản lý Xe, Sơ đồ ghế, Giấy tờ, Tài xế, Phân công & Điều hành Tài xế
 
 - **Sprint:** Sprint 2 (Nghiệp vụ Đặt vé & Điều hành)
 - **Mã công việc:** `2.2` (`2.2.1`, `2.2.2`, `2.2.3`, `2.2.4`)
 - **Story Points:** 15 | **Thời gian:** 16/11 – 20/11
-- **Phụ thuộc:** Feature 2 (`V2`, `V4`, `V5`, `V6`, `V7`), Feature 4, Feature 6
+- **Phụ thuộc:** Database (`1.2` — `V2`, `V4`, `V5`, `V6`, `V7`), Feature 02, Feature 03
 - **Frontend tích hợp:** `ViVuViet-frontend-admin` (`/xe`, `/tai-xe`, `/chuyen`), `ViVuViet-frontend-driver` (`/lich-chay`, `/chuyen`, `/dieu-hanh`, `/xe`, `/ho-so`)
 
 ---

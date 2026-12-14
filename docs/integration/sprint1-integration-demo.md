@@ -4,7 +4,7 @@
 - **Sprint:** Sprint 1 (Nền tảng & Quản lý danh mục)
 - **Mã công việc:** `1.5`
 - **Story Points:** 8 | **Thời gian:** 07/11 – 09/11
-- **Phụ thuộc:** Feature 1, 2, 3, 4
+- **Phụ thuộc:** Setup & Architecture (`1.1`), Database (`1.2`), Feature 01, Feature 02
 - **Mục tiêu:** Xây dựng `DemoDataSeeder` idempotent phục vụ chạy demo ngay không cần nhập tay, tích hợp kiểm thử xuyên suốt luồng Sprint 1 (Auth → Area → Route → Trip → Public Search) với 2 Frontend.
 
 ---

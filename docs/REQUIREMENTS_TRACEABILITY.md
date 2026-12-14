@@ -77,7 +77,7 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 
 ---
 
-### `FN-01`: Xác thực, Phân quyền & Hồ sơ (`F3` — Sprint 1)
+### `FN-01`: Xác thực, Phân quyền & Hồ sơ (`Feature 01` — Sprint 1)
 
 #### `UC-01`: Đăng ký tài khoản
 - **`US-01.1`**: Là Khách vãng lai, tôi muốn đăng ký tài khoản bằng họ tên, SĐT, email và mật khẩu để có thể đặt vé ngay.
@@ -111,7 +111,7 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 
 ---
 
-### `FN-02`: Tìm kiếm Chuyến & Đặt vé Khách hàng (`F4`, `F6` — Sprint 1 & 2)
+### `FN-02`: Tìm kiếm Chuyến & Đặt vé Khách hàng (`Feature 02`, `Feature 03` — Sprint 1 & 2)
 
 #### `UC-04`: Tra cứu khu vực & Tìm kiếm chuyến xe công khai
 - **`US-04.1`**: Là Khách vãng lai/Khách hàng, tôi muốn tra cứu danh mục khu vực và tìm chuyến xe theo điểm đi, điểm đến, ngày khởi hành.
@@ -151,7 +151,7 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 
 ---
 
-### `FN-03`: Tác nghiệp Tài xế (`F7` — Sprint 2)
+### `FN-03`: Tác nghiệp Tài xế (`Feature 04` — Sprint 2)
 
 #### `UC-08`: Xem lịch chạy & Thông tin xe được giao
 - **`US-08.1`**: Là Tài xế, tôi muốn xem danh sách chuyến được phân công, thông tin xe kèm giấy tờ và cập nhật mã nhân viên của mình.
@@ -184,7 +184,7 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 
 ---
 
-### `FN-04`: Quản trị & Điều hành Nhà xe (`F4`, `F6`, `F7`, `F8`, `F9`, `F10` — Sprint 1, 2 & 3)
+### `FN-04`: Quản trị & Điều hành Nhà xe (`Feature 02` – `Feature 07` — Sprint 1, 2 & 3)
 
 #### `UC-12`: Quản lý Tuyến đường & Chuyến xe
 - **`US-12.1`**: Là Admin Nhà xe, tôi muốn tạo, sửa, ngừng khai thác tuyến đường và quản lý vòng đời chuyến xe (Tạo nháp, Sửa, Mở bán, Hủy, Xóa).

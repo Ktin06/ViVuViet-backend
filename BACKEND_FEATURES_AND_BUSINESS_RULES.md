@@ -1,29 +1,32 @@
-# Đặc Tả Tính Năng, Đầu Việc Code & Quy Tắc Nghiệp Vụ Backend (Sprint 1 & Sprint 2)
+# Đặc Tả Tính Năng, Đầu Việc Code & Quy Tắc Nghiệp Vụ Backend (Sprint 1, Sprint 2 & Sprint 3)
 
 > **Tổ chức theo ID & Ma trận truy xuất 2 chiều (`FN → UC → US → AC / BR → TC`):** Xem bản đặc tả phân cấp đầy đủ kèm Happy Path / Edge Cases và truy xuất ngược tại [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md).
 
-Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend** (`ViVuViet-frontend-user` — Khách hàng, `ViVuViet-frontend-admin` — Admin Nhà xe, `ViVuViet-frontend-driver` — Tài xế), đối chiếu với lộ trình **2 Sprint (8 Features)** của nhóm, thiết kế Database **4NF (22 bảng + 7 file Flyway)** và đặc tả **API tối ưu (1–2 API / màn hình)** để làm kim chỉ nam code repo Backend mới từ đầu.
+Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend** (`ViVuViet-frontend-user` — Khách hàng, `ViVuViet-frontend-admin` — Admin Nhà xe, `ViVuViet-frontend-driver` — Tài xế), đối chiếu với lộ trình **3 Sprint (11 hạng mục)** của nhóm, thiết kế Database **4NF (22 bảng + 8 file Flyway `V1..V8`)** và đặc tả **API tối ưu (1–2 API / màn hình)**.
 
 ---
 
-## 0. Bản đồ tổng thể 2 Sprint (Features ↔ Database ↔ Design Patterns)
+## 0. Bản đồ tổng thể 3 Sprint (Hạng mục ↔ Database ↔ Design Patterns)
 
-| Sprint | Feature | Trọng tâm Backend cần code | Flyway Migration | Design Pattern áp dụng |
+| Sprint | Hạng mục | Trọng tâm Backend cần code | Flyway Migration | Design Pattern áp dụng |
 |---|---|---|---|---|
-| **Sprint 1** | **F1** Thiết lập hệ thống | Spring Boot 4, Java 17, PostgreSQL, Flyway, Docker, OpenAPI, `BaseResponse`, `GlobalExceptionHandler` | — | **Singleton**, **MVC** |
-| **Sprint 1** | **F2** Thiết kế CSDL (4NF) | 22 bảng chuẩn 4NF, Partial Unique Index, 5 Trigger toàn vẹn liên bảng | `V1` → `V7` | **Repository** |
-| **Sprint 1** | **F3** Xác thực & Phân quyền | Đăng ký, Đăng nhập (gộp `user + companies`), Refresh Rotation, Logout + Blacklist, Profile, JWT Multi-Tenant | `V1`, `V2` | **Singleton**, **MVC** |
-| **Sprint 1** | **F4** Tuyến đường & Chuyến xe | Khu vực (`areas`), CRUD Tuyến, CRUD/Publish/Cancel Chuyến, Tìm kiếm công khai, Nhật ký sự kiện chuyến | `V3`, `V5` | **Observer** (`ApplicationEventPublisher` → `trip_history_events`) |
-| **Sprint 1** | **F5** Tích hợp & Demo S1 | `DemoDataSeeder`, Integration Test cho Auth / Route / Trip | — | — |
-| **Sprint 2** | **F6** Đặt vé & Chỗ ngồi | Giữ ghế 5 phút (lock chống trùng), Xác nhận, Hủy đơn (Khách & Admin), Quản lý Đơn đặt (7 tab), Khách hàng | `V6`, `V7` | **Strategy** (`FarePricingStrategy`, `BookingViewFilterStrategy`) |
-| **Sprint 2** | **F7** Xe, Tài xế, Phân công & Điều hành | CRUD Xe + Sơ đồ ghế + 4 loại Giấy tờ, CRUD/Khóa/Reset MK Tài xế, Phân xe & Phân tài xế riêng biệt, App Tài xế (nhận/chạy/đón/trả/thu tiền/sự cố) | `V2`, `V4`, `V5`, `V6`, `V7` | **Observer**, **Repository** |
-| **Sprint 2** | **F8** Tổng quan, Doanh thu & Demo S2 | Dashboard Overview (1 API), Doanh thu & Đối soát thực thu (1 API), Test toàn trình + Concurrency Test + Docker Deploy | — | **Strategy** |
+| **Sprint 1** | **1.1** Setup & Architecture | Spring Boot 4, Java 17, PostgreSQL, Flyway, Docker, OpenAPI, `BaseResponse`, `GlobalExceptionHandler` | — | **Singleton**, **MVC** |
+| **Sprint 1** | **1.2** Thiết kế CSDL (4NF) | 22 bảng chuẩn 4NF, Partial Unique Index, 5 Trigger toàn vẹn liên bảng | `V1` → `V7` | **Repository** |
+| **Sprint 1** | **F1 (`1.3`)** Xác thực & Phân quyền | Đăng ký, Đăng nhập (gộp `user + companies`), Refresh Rotation, Logout + Blacklist, Profile, JWT Multi-Tenant | `V1`, `V2` | **Singleton**, **MVC** |
+| **Sprint 1** | **F2 (`1.4`)** Tuyến đường & Chuyến xe | Khu vực (`areas`), CRUD Tuyến, CRUD/Publish/Cancel Chuyến, Tìm kiếm công khai, Nhật ký sự kiện chuyến | `V3`, `V5` | **Observer** (`ApplicationEventPublisher` → `trip_history_events`) |
+| **Sprint 1** | **1.5** Tích hợp & Demo S1 | `DemoDataSeeder`, Integration Test cho Auth / Route / Trip | — | — |
+| **Sprint 2** | **F3 (`2.1`)** Đặt vé & Chỗ ngồi | Giữ ghế 5 phút (lock chống trùng), Xác nhận, Hủy đơn (Khách & Admin), Quản lý Đơn đặt (7 tab), Khách hàng | `V6`, `V7` | **Strategy** (`FarePricingStrategy`, `BookingViewFilterStrategy`) |
+| **Sprint 2** | **F4 (`2.2`)** Xe, Tài xế, Phân công & Điều hành | CRUD Xe + Sơ đồ ghế + 4 loại Giấy tờ, CRUD/Khóa/Reset MK Tài xế, Phân xe & Phân tài xế riêng biệt, App Tài xế (nhận/chạy/đón/trả/thu tiền/sự cố) | `V2`, `V4`, `V5`, `V6`, `V7` | **Observer**, **Repository** |
+| **Sprint 2** | **F5 (`2.3`)** Tổng quan, Doanh thu & Demo S2 | Dashboard Overview (1 API), Doanh thu & Đối soát thực thu (1 API), Test toàn trình + Concurrency Test + Docker Deploy | — | **Strategy** |
+| **Sprint 3** | **F6 (`3.1`)** Dashboard mở rộng & Quản lý Tài khoản Admin | Mở rộng khối `accountStats` (7 khối Dashboard), CRUD/Khóa/Mở khóa/Reset MK Admin nhà xe (Anti-Lockout + thu hồi `auth_sessions`) | `V1`, `V2`, `V5`, `V6` | **MVC**, **Repository** |
+| **Sprint 3** | **F7 (`3.2`)** Xử lý & Đóng Sự cố Chuyến xe | Mở rộng `trip_incidents`, nhúng `activeIncident`/`incidents[]` vào Trip API, nhận xử lý (`OPEN → IN_PROGRESS`) & đóng sự cố (`RESOLVED`) | `V8` | **MVC**, **Repository** |
+| **Sprint 3** | **3.3** Tích hợp 3 FE, Kiểm thử Hồi quy & Release | 27 Test Suites / 125 ca `@Test` (14/14 `ServiceImpl` + 7 Integration), GitHub Actions CI, Docker & Render Deploy | `V1` → `V8` | — |
 
 ---
 
 ## PHẦN 1 — SPRINT 1: NỀN TẢNG & QUẢN LÝ DANH MỤC
 
-### Feature 1 & 2: Khởi tạo dự án, Hạ tầng & Database 4NF (`V1..V7`)
+### Setup & Database (`1.1` & `1.2`): Khởi tạo dự án, Hạ tầng & Database 4NF (`V1..V7`)
 
 #### Cần code những gì
 1. **Cấu hình Maven (`pom.xml`):** `spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-flyway` + `flyway-database-postgresql`, `postgresql`, `springdoc-openapi-starter-webmvc-ui`, `lombok`, `h2` (test).
@@ -40,7 +43,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 
 ---
 
-### Feature 3: Xác thực, Phân quyền & Hồ sơ (`Auth & Profile`)
+### Feature 01 (`1.3`): Xác thực, Phân quyền & Hồ sơ (`Auth & Profile`)
 
 #### Cần code những gì
 - **Entities:** `UserAccount`, `AuthSession`, `BlacklistToken`, `BusCompany`, `CompanyMember`, `CompanyMemberRole`.
@@ -69,7 +72,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 
 ---
 
-### Feature 4: Khu vực, Tuyến đường, Chuyến xe & Tìm kiếm công khai
+### Feature 02 (`1.4`): Khu vực, Tuyến đường, Chuyến xe & Tìm kiếm công khai
 
 #### Cần code những gì
 - **Entities:** `Area`, `Route`, `Trip`, `TripHistoryEvent`.
@@ -122,7 +125,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 
 ## PHẦN 2 — SPRINT 2: NGHIỆP VỤ ĐẶT VÉ, ĐIỀU HÀNH & BÁO CÁO
 
-### Feature 6: Đặt vé, Giữ chỗ, Quản lý Đơn đặt & Khách hàng
+### Feature 03 (`2.1`): Đặt vé, Giữ chỗ, Quản lý Đơn đặt & Khách hàng
 
 #### Cần code những gì
 - **Entities:** `TripSeat`, `Booking`, `Ticket`, `TicketCollection`.
@@ -162,7 +165,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 
 ---
 
-### Feature 7: Quản lý Xe, Sơ đồ ghế, Giấy tờ xe, Tài xế, Phân công & Điều hành Tài xế
+### Feature 04 (`2.2`): Quản lý Xe, Sơ đồ ghế, Giấy tờ xe, Tài xế, Phân công & Điều hành Tài xế
 
 #### Cần code những gì
 - **Entities:** `Vehicle`, `VehicleDocument`, `SeatLayout`, `SeatLayoutSeat`, `DriverProfile`, `TripVehicleAssignment`, `TripDriverAssignment`, `TripIncident`.
@@ -227,7 +230,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 
 ---
 
-### Feature 8: Tổng quan Dashboard, Doanh thu, Đối soát & Kiểm thử cuối
+### Feature 05 (`2.3`): Tổng quan Dashboard, Doanh thu, Đối soát & Kiểm thử cuối
 
 #### Cần code những gì
 - `DashboardController` (`GET /bus-companies/{id}/dashboard/overview`) + `DashboardService` + `DashboardRepository` (query tổng hợp thuần SQL/JPQL).
@@ -244,7 +247,63 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - **Giá trị vé (`report`):** Tổng hợp `SUM(tickets.fare_amount)` theo trạng thái vé (mặc định `CONFIRMED`) và ngày khởi hành của chuyến; trả `periods[]` theo từng ngày.
    - **Thực thu (`analytics` & `byRoute`):** Tổng hợp từ bảng **`ticket_collections`** (`SUM(collected_amount)`), tính `collectionRate = collectedTickets / bookedTickets`.
    - **Đối soát chuyến (`reconciliation`):** Với từng chuyến, tính `expectedRevenue` (tổng giá vé `CONFIRMED`), `collectedRevenue` (tổng tiền tài xế đã xác nhận thu trong `ticket_collections`), `driverWage` (từ `trips.driver_wage`), `difference = collectedRevenue - expectedRevenue`, và đếm `mismatchedTrips` (số chuyến có `difference != 0`).
-3. **Kiểm thử bắt buộc trước khi bàn giao:**
+3. **Kiểm thử bắt buộc trước khi bàn giao Sprint 2:**
    - Auth & Multi-Tenant isolation (Admin hãng A không đọc/sửa được chuyến, xe, tài xế, đơn của hãng B → `403`/`404`).
    - Concurrency Test: 2 luồng đồng thời đặt cùng 1 `trip_seat_id` → đúng 1 luồng thành công (`200`), 1 luồng nhận `409 Conflict`.
    - State Transition Test: kiểm tra mọi nhánh hợp lệ và cấm chuyển trạng thái sai (chuyến, phân công, đơn, vé, hành khách, thu tiền 2 lần khác số tiền).
+
+---
+
+## PHẦN 3 — SPRINT 3: TÍNH NĂNG NÂNG CAO, QUẢN TRỊ & PHÁT HÀNH
+
+### Feature 06 (`3.1`): Mở rộng Dashboard (`accountStats`) & Quản lý Tài khoản Admin Nhà xe
+
+#### Cần code những gì
+- Mở rộng `DashboardServiceImpl` (`GET /bus-companies/{companyId}/dashboard/overview`) thêm khối thứ 7 **`accountStats`** (thống kê Admin, Tài xế, Khách hàng & khách hàng mới trong kỳ `[from, to]`).
+- `CompanyAdminController` (`/bus-companies/{companyId}/admins/**`) + `CompanyAdminService` / `CompanyAdminServiceImpl` + các query phân trang & `countActiveAdminsByCompanyId` trên `CompanyMemberRepository`.
+- DTOs: `CreateCompanyAdminRequest`, `UpdateCompanyAdminRequest`, `UpdateCompanyAdminStatusRequest`, `ResetCompanyAdminPasswordRequest`, `CompanyAdminResponse`, `CompanyAdminListResponse` (`{ page, summary }` trong **1 API**), `CompanyAdminCredentialResponse`.
+
+#### Quy tắc nghiệp vụ (Business Rules)
+1. **Thống kê Tài khoản (`accountStats` trên Dashboard 7 khối — `BR-26`):**
+   - `totalAdmins`, `activeAdmins`, `suspendedAdmins`: đếm từ `company_members` có role `COMPANY_ADMIN` thuộc `companyId`.
+   - `totalDrivers`, `activeDrivers`, `lockedDrivers`: đếm từ `driver_profiles` thuộc `companyId`.
+   - `totalCustomers`: số `customer_user_id` duy nhất từng tạo booking tại hãng; `newCustomersInRange`: số khách có booking đầu tiên tại hãng rơi vào `[from, to]` (theo `bus_companies.timezone`; nếu `from > to` → `400 Bad Request`).
+2. **Quản lý Tài khoản Admin Nhà xe & Anti-Lockout (`BR-01`, `BR-04`, `BR-27`):**
+   - **Cô lập Multi-Tenant:** Chỉ `COMPANY_ADMIN` đang `ACTIVE` của đúng `companyId` mới được thao tác (`403 Forbidden` nếu khác hãng).
+   - **Định danh duy nhất:** `email` (lowercase) và `phone` (chuẩn hóa) duy nhất toàn bảng `users`; bắt buộc có ít nhất 1 trong 2 (`409 Conflict` nếu trùng, `400` nếu bỏ trống cả hai).
+   - **Mật khẩu tạm an toàn:** Tạo mới hoặc reset mật khẩu sinh chuỗi 12 ký tự ngẫu nhiên bằng `SecureRandom`, hash `BCrypt` và chỉ trả plaintext `temporaryPassword` **duy nhất 1 lần**.
+   - **Thu hồi phiên tức thì:** Khi khóa (`SUSPENDED`) hoặc reset mật khẩu Admin → cập nhật `auth_sessions.revoked_at = now` cho toàn bộ phiên đang mở của tài khoản đó (dùng lại refresh token cũ trả `401`).
+   - **Anti-Lockout:**
+     - **Cấm tự khóa chính mình:** `adminId == currentUser.id` với `status == SUSPENDED` → `409 Conflict`.
+     - **Cấm khóa Admin hoạt động cuối cùng:** Nếu `countActiveAdminsByCompanyId(companyId) <= 1` khi khóa → `409 Conflict`.
+
+---
+
+### Feature 07 (`3.2`): Tiếp nhận, Xử lý & Đóng Sự cố Chuyến xe (`V8`)
+
+#### Cần code những gì
+- Flyway migration **`V8__extend_trip_incidents_handling.sql`**: mở rộng `trip_incidents` với `assigned_to`, `planned_action`, `handling_note`, `started_at`, `actual_action`, `resolution_note`, `resolved_by` (giữ nguyên chuẩn 4NF).
+- Nhúng `activeIncident` vào `TripResponse` (batch-load bằng 1 query `IN`, không N+1) và `incidents[]` vào `TripDetailResponse`.
+- `CompanyIncidentController` (`GET /bus-companies/{companyId}/incidents`, `PATCH .../trips/{tripId}/incidents/{incidentId}/start`, `PATCH .../resolve`) + `CompanyIncidentServiceImpl`.
+
+#### Quy tắc nghiệp vụ (Business Rules)
+1. **Cô lập Multi-Tenant (`BR-04`):** Chỉ `COMPANY_ADMIN` thuộc đúng hãng sở hữu `tripId` mới được xem, tiếp nhận và đóng sự cố (`403` nếu khác hãng).
+2. **Người nhận xử lý hợp lệ (`BR-25`):** `assignedToUserId` bắt buộc là `company_members` đang `ACTIVE` có role `COMPANY_ADMIN` thuộc cùng `companyId` (không hợp lệ → `400 Bad Request`).
+3. **Vòng đời Sự cố chặt (`BR-25`):**
+   - `start` (`OPEN → IN_PROGRESS`): chỉ hợp lệ khi `status == OPEN`; bắt buộc `assignedToUserId` và `plannedAction` khác rỗng (sau `trim`); ghi `started_at = now`.
+   - `resolve` (`IN_PROGRESS`/`OPEN` → `RESOLVED`): bắt buộc `actualAction` và `resolutionNote` khác rỗng (sau `trim`); ghi `resolved_by = currentUser`, `resolved_at = now` (nếu đóng nhanh từ `OPEN` tự điền `started_at = now` & `assigned_to = currentUser`).
+   - Sự cố đã `RESOLVED` **không được sửa hoặc mở lại** (`409 Conflict`).
+4. **Đồng bộ Dashboard:** Khi sự cố chuyển sang `RESOLVED`, khối `openIncidents` trên `GET /bus-companies/{companyId}/dashboard/overview` tự động giảm tương ứng.
+
+---
+
+### Integration (`3.3`): Kiểm thử Toàn trình, Audit & Phát hành (`Final Increment`)
+
+#### Yêu cầu kiểm chứng & vận hành bắt buộc
+1. **Độ phủ Kiểm thử Tự động (27 Test Suites / 125 ca `@Test`):**
+   - 20 Unit Test Suites (`118` ca): 6 suite core/pattern + phủ **14/14 `ServiceImpl`**.
+   - 7 Integration & Smoke Suites (`7` ca): Sprint 1, Sprint 2 (kèm 2-thread Concurrency), Sprint 3, RBAC 401/403 Negative, Trip/Booking Edge, Driver & Incident Lifecycle, Spring Context Smoke.
+   - Tài liệu chi tiết: [tests/cases/functional-and-e2e.md](tests/cases/functional-and-e2e.md), [tests/report/execution-report.md](tests/report/execution-report.md), [tests/report/bug-report.md](tests/report/bug-report.md), [docs/VALIDATION.md](docs/VALIDATION.md).
+2. **Triển khai & CI/CD:**
+   - GitHub Actions CI (`.github/workflows/backend.yml`) chạy `./mvnw test -B` tự động trên mỗi push/PR vào `main`.
+   - `Dockerfile` multi-stage (`eclipse-temurin:17-jdk` → `eclipse-temurin:17-jre`) tự động bind cổng động `${PORT:8080}` cho Render Cloud; PostgreSQL 16 chạy sạch Flyway `V1..V8` với `spring.jpa.hibernate.ddl-auto=validate`.

@@ -198,11 +198,11 @@ flowchart LR
 
 | Mã UC | Nhóm chức năng | Tác nhân chính | Endpoint tiêu biểu | Feature / Sprint |
 |---|---|---|---|---|
-| **UC01–UC03** | Đăng ký, Đăng nhập JWT, Refresh, Logout Blacklist, Hồ sơ | Public, Customer, Driver, Admin | `POST /auth/{register,login,refresh,logout}`, `GET/PATCH /me/profile` | F3 (Sprint 1) |
-| **UC04–UC05** | Tra cứu Khu vực, Tìm chuyến công khai, Xem sơ đồ ghế | Public, Customer | `GET /areas`, `GET /trips/**` | F4 (Sprint 1) |
-| **UC06–UC07** | Giữ ghế 5p chống Double-Booking, Xác nhận, Hủy vé | Customer | `POST/GET /me/bookings/**`, `POST /me/bookings/{id}/{confirm,cancel}` | F6 (Sprint 2) |
-| **UC08–UC11** | Lịch chạy, Thông tin xe, Nhận/Khởi hành/Đón khách/Thu tiền/Báo sự cố | Driver | `GET/POST/PATCH /me/driver-trips/**`, `GET /me/driver-vehicle` | F7 (Sprint 2) |
-| **UC12–UC14** | CRUD Tuyến, Chuyến, Xe/Sơ đồ ghế/Giấy tờ, Tài xế & Phân công | Company Admin | `/bus-companies/{companyId}/{routes,trips,vehicles,drivers}/**` | F4 (S1), F7 (S2) |
-| **UC15** | Quản lý Đơn đặt 7 tab Strategy & Danh sách Khách hàng | Company Admin | `/bus-companies/{companyId}/{bookings,customers}/**` | F6 (Sprint 2) |
-| **UC16** | Tiếp nhận & Xử lý Sự cố chuyến xe (`OPEN → IN_PROGRESS → RESOLVED`) | Company Admin | `/bus-companies/{companyId}/incidents`, `/bus-companies/{companyId}/trips/{tripId}/incidents/{incidentId}/{start,resolve}` | F10 (Sprint 3) |
-| **UC17–UC18** | Dashboard 1-API, Đối soát Doanh thu & CRUD Tài khoản Admin Anti-Lockout | Company Admin | `GET /bus-companies/{companyId}/dashboard/overview`, `GET /bus-companies/{companyId}/reports/revenue/overview`, `/bus-companies/{companyId}/admins/**` | F8 (S2), F9 (S3) |
+| **UC01–UC03** | Đăng ký, Đăng nhập JWT, Refresh, Logout Blacklist, Hồ sơ | Public, Customer, Driver, Admin | `POST /auth/{register,login,refresh,logout}`, `GET/PATCH /me/profile` | F1 (Sprint 1) |
+| **UC04–UC05** | Tra cứu Khu vực, Tìm chuyến công khai, Xem sơ đồ ghế | Public, Customer | `GET /areas`, `GET /trips/**` | F2 (Sprint 1) |
+| **UC06–UC07** | Giữ ghế 5p chống Double-Booking, Xác nhận, Hủy vé | Customer | `POST/GET /me/bookings/**`, `POST /me/bookings/{id}/{confirm,cancel}` | F3 (Sprint 2) |
+| **UC08–UC11** | Lịch chạy, Thông tin xe, Nhận/Khởi hành/Đón khách/Thu tiền/Báo sự cố | Driver | `GET/POST/PATCH /me/driver-trips/**`, `GET /me/driver-vehicle` | F4 (Sprint 2) |
+| **UC12–UC14** | CRUD Tuyến, Chuyến, Xe/Sơ đồ ghế/Giấy tờ, Tài xế & Phân công | Company Admin | `/bus-companies/{companyId}/{routes,trips,vehicles,drivers}/**` | F2 (S1), F4 (S2) |
+| **UC15** | Quản lý Đơn đặt 7 tab Strategy & Danh sách Khách hàng | Company Admin | `/bus-companies/{companyId}/{bookings,customers}/**` | F3 (Sprint 2) |
+| **UC16** | Tiếp nhận & Xử lý Sự cố chuyến xe (`OPEN → IN_PROGRESS → RESOLVED`) | Company Admin | `/bus-companies/{companyId}/incidents`, `/bus-companies/{companyId}/trips/{tripId}/incidents/{incidentId}/{start,resolve}` | F7 (Sprint 3) |
+| **UC17–UC18** | Dashboard 1-API, Đối soát Doanh thu & CRUD Tài khoản Admin Anti-Lockout | Company Admin | `GET /bus-companies/{companyId}/dashboard/overview`, `GET /bus-companies/{companyId}/reports/revenue/overview`, `/bus-companies/{companyId}/admins/**` | F5 (S2), F6 (S3) |

@@ -4,7 +4,7 @@
 - **Sprint:** Sprint 1 (Nền tảng & Quản lý danh mục)
 - **Mã công việc:** `1.2` (`1.2.1`)
 - **Story Points:** 5 | **Thời gian:** 28/10 – 29/10
-- **Phụ thuộc:** Feature 1
+- **Phụ thuộc:** Setup & Architecture (`1.1`)
 - **Tài liệu tham chiếu gốc:** [docs/DATABASE.md](../DATABASE.md)
 - **Mục tiêu:** Xây dựng toàn bộ 22 bảng đạt chuẩn **4NF** qua **7 file Flyway Migration (`V1` → `V7`)** cùng bộ Index, Partial Unique Index chống bán trùng ghế và 5 PostgreSQL Triggers bảo vệ toàn vẹn liên bảng.
 

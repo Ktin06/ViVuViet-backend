@@ -1,9 +1,9 @@
-# Feature 4: Khu vực, Tuyến đường, Chuyến xe & Tìm kiếm Công khai
+# Feature 02: Khu vực, Tuyến đường, Chuyến xe & Tìm kiếm Công khai
 
 - **Sprint:** Sprint 1 (Nền tảng & Quản lý danh mục)
 - **Mã công việc:** `1.4` (`1.4.1`, `1.4.2`, `1.4.3`)
 - **Story Points:** 10 | **Thời gian:** 03/11 – 06/11
-- **Phụ thuộc:** Feature 2 (`V3`, `V5`), Feature 3
+- **Phụ thuộc:** Database (`1.2` — `V3`, `V5`), Feature 01
 - **Frontend tích hợp:** `ViVuViet-frontend-admin` (`/tuyen-duong`, `/chuyen`), `ViVuViet-frontend-user` (`/`, `/ket-qua-tim-chuyen`, `/chi-tiet-chuyen`)
 
 ---

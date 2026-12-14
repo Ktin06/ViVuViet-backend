@@ -1,9 +1,9 @@
-# Feature 3: Xác thực (JWT), Phân quyền Multi-Tenant & Hồ sơ Cá nhân
+# Feature 01: Xác thực (JWT), Phân quyền Multi-Tenant & Hồ sơ Cá nhân
 
 - **Sprint:** Sprint 1 (Nền tảng & Quản lý danh mục)
 - **Mã công việc:** `1.3` (`1.3.1`, `1.3.2`, `1.3.3`)
 - **Story Points:** 10 | **Thời gian:** 30/10 – 02/11
-- **Phụ thuộc:** Feature 1, Feature 2 (`V1`, `V2`)
+- **Phụ thuộc:** Setup & Architecture (`1.1`), Database (`1.2` — `V1`, `V2`)
 - **Frontend tích hợp:** `ViVuViet-frontend-user` (`/dang-nhap`, `/dang-ky`, `/ho-so`), `ViVuViet-frontend-admin` (`/(auth)`), `ViVuViet-frontend-driver` (`/dang-nhap`)
 
 ---

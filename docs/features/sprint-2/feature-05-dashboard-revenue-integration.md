@@ -1,9 +1,9 @@
-# Feature 8: Dashboard Tổng quan, Báo cáo Doanh thu, Đối soát & Tích hợp Demo Sprint 2
+# Feature 05: Dashboard Tổng quan, Báo cáo Doanh thu, Đối soát & Tích hợp Demo Sprint 2
 
 - **Sprint:** Sprint 2 (Nghiệp vụ Đặt vé & Điều hành)
 - **Mã công việc:** `2.3`
 - **Story Points:** 10 | **Thời gian:** 21/11 – 23/11
-- **Phụ thuộc:** Feature 1 → Feature 7
+- **Phụ thuộc:** Setup & Architecture (`1.1`), Database (`1.2`), Feature 01 → Feature 04
 - **Frontend tích hợp:** `ViVuViet-frontend-admin` (`/tong-quan`, `/doanh-thu`) + Toàn bộ 3 Frontend (`ViVuViet-frontend-user`, `ViVuViet-frontend-admin`, `ViVuViet-frontend-driver`)
 
 ---

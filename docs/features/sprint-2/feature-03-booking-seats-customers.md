@@ -1,9 +1,9 @@
-# Feature 6: Đặt vé, Giữ chỗ chống Trùng ghế, Quản lý Đơn đặt & Khách hàng
+# Feature 03: Đặt vé, Giữ chỗ chống Trùng ghế, Quản lý Đơn đặt & Khách hàng
 
 - **Sprint:** Sprint 2 (Nghiệp vụ Đặt vé & Điều hành)
 - **Mã công việc:** `2.1` (`2.1.1`, `2.1.2`, `2.1.3`, `2.1.4`)
 - **Story Points:** 15 | **Thời gian:** 10/11 – 15/11
-- **Phụ thuộc:** Feature 2 (`V6`, `V7`), Feature 4
+- **Phụ thuộc:** Database (`1.2` — `V6`, `V7`), Feature 02
 - **Frontend tích hợp:** `ViVuViet-frontend-user` (`/chi-tiet-chuyen`, `/dat-cho-thanh-cong`, `/chuyen-cua-toi`), `ViVuViet-frontend-admin` (`/don-dat`, `/khach-hang`)
 
 ---

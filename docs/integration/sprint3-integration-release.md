@@ -3,7 +3,7 @@
 - **Phân loại:** Integration (Tích hợp toàn trình & Release — không có Use Case)
 - **Sprint:** Sprint 3 (Tính năng nâng cao & Quản trị)
 - **Mã công việc:** `3.3`
-- **Phụ thuộc:** Feature 1 → Feature 8 (Sprint 1–2), Feature 5 (`3.1`) & Feature 6 (`3.2`) Sprint 3
+- **Phụ thuộc:** Setup & Architecture (`1.1`), Database (`1.2`), Feature 01 → Feature 05 (Sprint 1–2), Feature 06 (`3.1`) & Feature 07 (`3.2`) Sprint 3
 - **Phạm vi:** Đồng bộ hoàn chỉnh Backend (`ViVuViet-backend`) với cả 3 Frontend (`ViVuViet-frontend-admin`, `ViVuViet-frontend-user`, `ViVuViet-frontend-driver`), kiểm thử tự động + E2E trình duyệt và đóng gói bàn giao cuối khóa.
 
 ---
