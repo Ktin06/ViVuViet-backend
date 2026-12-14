@@ -1,12 +1,12 @@
-# Đặc Tả API Tối Ưu (1–2 API / Màn Hình) Cho Cả 3 Frontend (`Design/nmcnpm`, `nmcnpm-admin`, `locdz`)
+# Đặc Tả API Tối Ưu (1–2 API / Màn Hình) Cho Cả 3 Frontend (`ViVuViet-frontend-user`, `ViVuViet-frontend-admin`, `ViVuViet-frontend-driver`)
 
-**Mục tiêu:** Tổng hợp đầy đủ toàn bộ các trường Request / Response mà cả **3 repo Frontend** (Khách hàng `Design/nmcnpm`, Quản trị Nhà xe `nmcnpm-admin`, Tài xế `locdz`) đang cần, đồng thời **tái thiết kế gom API (BFF / Composite Read Endpoints)** sao cho **mỗi màn hình chỉ cần gọi tối đa 1–2 API** thay vì 3–70+ API như hiện tại, tương thích hoàn toàn với thiết kế Database chuẩn **4NF (22 bảng)**.
+**Mục tiêu:** Tổng hợp đầy đủ toàn bộ các trường Request / Response mà cả **3 repo Frontend** (Khách hàng `ViVuViet-frontend-user`, Quản trị Nhà xe `ViVuViet-frontend-admin`, Tài xế `ViVuViet-frontend-driver`) đang cần, đồng thời **tái thiết kế gom API (BFF / Composite Read Endpoints)** sao cho **mỗi màn hình chỉ cần gọi tối đa 1–2 API** thay vì 3–70+ API như hiện tại, tương thích hoàn toàn với thiết kế Database chuẩn **4NF (22 bảng)**.
 
 ---
 
 ## 0. Quy ước giao tiếp chung (Envelope & Phân trang)
 
-Cả 2 repo Frontend (`Design/nmcnpm` và `nmcnpm-admin`) đều đang dùng chung quy ước:
+Cả 2 repo Frontend (`ViVuViet-frontend-user` và `ViVuViet-frontend-admin`) đều đang dùng chung quy ước:
 
 - **Request Body (`POST / PUT / PATCH`):**
   ```json
@@ -49,7 +49,7 @@ Cả 2 repo Frontend (`Design/nmcnpm` và `nmcnpm-admin`) đều đang dùng chu
 
 ---
 
-## Phần A — Frontend Khách hàng (`Design/nmcnpm` — 8 màn hình)
+## Phần A — Frontend Khách hàng (`ViVuViet-frontend-user` — 8 màn hình)
 
 ### A1. Xác thực (`/dang-nhap`, `/dang-ky`, Refresh & Logout) — **1 API / thao tác**
 
@@ -144,7 +144,7 @@ Cả 2 repo Frontend (`Design/nmcnpm` và `nmcnpm-admin`) đều đang dùng chu
 
 ---
 
-## Phần B — Frontend Quản trị Nhà xe (`nmcnpm-admin` — 9 màn hình)
+## Phần B — Frontend Quản trị Nhà xe (`ViVuViet-frontend-admin` — 9 màn hình)
 
 > Mọi endpoint dưới đây đều có tiền tố `/bus-companies/{companyId}`.
 
@@ -279,9 +279,9 @@ Cả 2 repo Frontend (`Design/nmcnpm` và `nmcnpm-admin`) đều đang dùng chu
 
 ---
 
-## Phần C — Frontend Tài xế (`locdz` — 6 màn hình)
+## Phần C — Frontend Tài xế (`ViVuViet-frontend-driver` — 6 màn hình)
 
-> Mọi endpoint của Tài xế đều dùng tiền tố `/me/driver-*` (khớp với `locdz/src/api/driver/*`).
+> Mọi endpoint của Tài xế đều dùng tiền tố `/me/driver-*` (khớp với `ViVuViet-frontend-driver/src/api/driver/*`).
 
 ### C1. Lịch chạy (`/lich-chay`) — **1 API**
 
@@ -327,7 +327,7 @@ Cả 2 repo Frontend (`Design/nmcnpm` và `nmcnpm-admin`) đều đang dùng chu
    - `PATCH /me/driver-trips/{tripId}/passengers/{ticketId}/status` — Request: `{ status: "PICKED_UP" | "DROPPED_OFF" | "NO_SHOW" }` → Response: `{ id, ticketCode, status, passengerTripStatus }`
    - `POST /me/driver-trips/{tripId}/passengers/{ticketId}/collect-payment` — Request: `{ collectedAmount }` → Response: `DriverCollectPaymentResponse` (ghi vào bảng `ticket_collections`)
    - `POST /me/driver-trips/{tripId}/incidents` — Request: `{ type, description }` → Response: `{ id, tripId, type, description, status, openedAt }`
-     - **Lưu ý đồng bộ Enum sự cố:** FE Tài xế (`locdz`) đang gửi `type ∈ { VEHICLE_BREAKDOWN, TRAFFIC, PASSENGER_NO_SHOW, OTHER }`, trong khi Admin FE nhận `{ VEHICLE_BREAKDOWN, ACCIDENT, TRAFFIC, PASSENGER, HEALTH, OTHER }` → Backend mới cần **hỗ trợ cả `PASSENGER_NO_SHOW`** (hoặc thống nhất chung giữa 2 FE).
+     - **Lưu ý đồng bộ Enum sự cố:** FE Tài xế (`ViVuViet-frontend-driver`) đang gửi `type ∈ { VEHICLE_BREAKDOWN, TRAFFIC, PASSENGER_NO_SHOW, OTHER }`, trong khi Admin FE nhận `{ VEHICLE_BREAKDOWN, ACCIDENT, TRAFFIC, PASSENGER, HEALTH, OTHER }` → Backend mới cần **hỗ trợ cả `PASSENGER_NO_SHOW`** (hoặc thống nhất chung giữa 2 FE).
 
 ---
 
@@ -360,4 +360,4 @@ Cả 2 repo Frontend (`Design/nmcnpm` và `nmcnpm-admin`) đều đang dùng chu
 1. **`GET /me/driver-profile`**
    - **Response (`DriverProfileResponse`):** `id`, `companyId`, `companyName`, `userId`, `fullName`, `phone`, `email`, `employeeCode`, `licenseNumber`, `licenseClass`, `licenseExpiresOn`, `status`
 2. **`PATCH /me/driver-profile`**
-   - **Request:** `companyId?`, `employeeCode?` *(lưu ý: `locdz` CÓ dùng trường `employeeCode` trên màn hồ sơ tài xế → nên giữ cột `employee_code VARCHAR(50)` trên `driver_profiles` ở Backend mới)* → **Response:** `DriverProfileResponse`
+   - **Request:** `companyId?`, `employeeCode?` *(lưu ý: `ViVuViet-frontend-driver` CÓ dùng trường `employeeCode` trên màn hồ sơ tài xế → nên giữ cột `employee_code VARCHAR(50)` trên `driver_profiles` ở Backend mới)* → **Response:** `DriverProfileResponse`

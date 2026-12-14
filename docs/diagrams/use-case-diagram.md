@@ -1,6 +1,6 @@
 # Use Case Diagrams (Sơ đồ Ca sử dụng — ViVuViet)
 
-Tài liệu mô tả đầy đủ các ca sử dụng (Use Cases) của hệ thống đặt vé & điều hành xe khách liên tỉnh **ViVuViet** theo 4 nhóm tác nhân (**Public**, **Customer**, **Driver**, **Company Admin**) phục vụ 3 cổng ứng dụng (`Design/nmcnpm`, `nmcnpm-admin`, `locdz`).
+Tài liệu mô tả đầy đủ các ca sử dụng (Use Cases) của hệ thống đặt vé & điều hành xe khách liên tỉnh **ViVuViet** theo 4 nhóm tác nhân (**Public**, **Customer**, **Driver**, **Company Admin**) phục vụ 3 cổng ứng dụng (`ViVuViet-frontend-user`, `ViVuViet-frontend-admin`, `ViVuViet-frontend-driver`).
 
 ---
 
@@ -8,41 +8,51 @@ Tài liệu mô tả đầy đủ các ca sử dụng (Use Cases) của hệ th�
 
 ```mermaid
 flowchart LR
-    Public(["Khách vãng lai\n(Public)"])
-    Customer(["Khách hàng\n(CUSTOMER)"])
-    Driver(["Tài xế\n(DRIVER)"])
-    Admin(["Quản trị Nhà xe\n(COMPANY_ADMIN)"])
+    Public(["Khách vãng lai<br/>(Public)"])
+    Customer(["Khách hàng<br/>(CUSTOMER)"])
+    Driver(["Tài xế<br/>(DRIVER)"])
+    Admin(["Quản trị Nhà xe<br/>(COMPANY_ADMIN)"])
 
     subgraph Sys["Hệ thống Đặt vé & Điều hành Xe khách ViVuViet"]
         direction TB
-        subgraph AuthPkg["1. Xác thực & Hồ sơ"]
-            UC_REG(("UC01: Đăng ký tài khoản"))
-            UC_LOGIN(("UC02: Đăng nhập / Refresh /\nĐăng xuất Blacklist"))
-            UC_PROFILE(("UC03: Quản lý hồ sơ cá nhân"))
+        subgraph Row1[" "]
+            direction LR
+            subgraph AuthPkg["1. Xác thực & Hồ sơ"]
+                direction TB
+                UC_REG(["UC01: Đăng ký tài khoản"])
+                UC_LOGIN(["UC02: Đăng nhập / Refresh /<br/>Đăng xuất Blacklist"])
+                UC_PROFILE(["UC03: Quản lý hồ sơ cá nhân"])
+            end
+
+            subgraph CustPkg["2. Tìm chuyến & Đặt vé (Customer)"]
+                direction TB
+                UC_SEARCH(["UC04: Tra cứu khu vực &<br/>Tìm kiếm chuyến xe"])
+                UC_SEAT(["UC05: Xem chi tiết chuyến &<br/>Sơ đồ ghế thời gian thực"])
+                UC_BOOK(["UC06: Giữ ghế & Đặt vé<br/>(Anti-Double-Booking)"])
+                UC_MYBOOK(["UC07: Xem lịch sử đặt vé &<br/>Hủy vé"])
+            end
         end
 
-        subgraph CustPkg["2. Tìm chuyến & Đặt vé (Customer Web)"]
-            UC_SEARCH(("UC04: Tra cứu khu vực &\nTìm kiếm chuyến xe"))
-            UC_SEAT(("UC05: Xem chi tiết chuyến &\nSơ đồ ghế thời gian thực"))
-            UC_BOOK(("UC06: Giữ ghế & Đặt vé\n(Anti-Double-Booking)"))
-            UC_MYBOOK(("UC07: Xem lịch sử đặt vé &\nHủy vé"))
-        end
+        subgraph Row2[" "]
+            direction LR
+            subgraph DriverPkg["3. Tác nghiệp Tài xế (Driver)"]
+                direction TB
+                UC_DTRIP(["UC08: Xem lịch chạy &<br/>Thông tin xe được giao"])
+                UC_DACC(["UC09: Chấp nhận / Từ chối<br/>phân công chuyến"])
+                UC_DEXEC(["UC10: Khởi hành, Đón khách,<br/>Thu tiền & Hoàn thành chuyến"])
+                UC_DINC(["UC11: Báo cáo sự cố chuyến xe"])
+            end
 
-        subgraph DriverPkg["3. Tác nghiệp Tài xế (Driver App)"]
-            UC_DTRIP(("UC08: Xem lịch chạy &\nThông tin xe được giao"))
-            UC_DACC(("UC09: Chấp nhận / Từ chối\nphân công chuyến"))
-            UC_DEXEC(("UC10: Khởi hành, Đón khách,\nThu tiền & Hoàn thành chuyến"))
-            UC_DINC(("UC11: Báo cáo sự cố chuyến xe"))
-        end
-
-        subgraph AdminPkg["4. Quản trị & Điều hành (Admin Portal)"]
-            UC_ROUTE(("UC12: Quản lý Tuyến đường &\nChuyến xe"))
-            UC_FLEET(("UC13: Quản lý Xe, Sơ đồ ghế,\nGiấy tờ & Tài xế"))
-            UC_DISP(("UC14: Phân công Xe & Tài xế\n(Chống trùng lịch)"))
-            UC_BOARD(("UC15: Quản lý Đơn đặt 7 tab &\nDanh sách Khách hàng"))
-            UC_INC(("UC16: Tiếp nhận & Xử lý\nSự cố chuyến xe"))
-            UC_STAT(("UC17: Xem Dashboard &\nĐối soát Doanh thu"))
-            UC_ADMIN(("UC18: Quản lý Tài khoản Admin\n(Anti-Lockout)"))
+            subgraph AdminPkg["4. Quản trị & Điều hành (Admin)"]
+                direction TB
+                UC_ROUTE(["UC12: Quản lý Tuyến đường & Chuyến xe"])
+                UC_FLEET(["UC13: Quản lý Xe, Sơ đồ ghế, Giấy tờ & Tài xế"])
+                UC_DISP(["UC14: Phân công Xe & Tài xế (Chống trùng lịch)"])
+                UC_BOARD(["UC15: Quản lý Đơn đặt 7 tab & Khách hàng"])
+                UC_INC(["UC16: Tiếp nhận & Xử lý Sự cố chuyến xe"])
+                UC_STAT(["UC17: Xem Dashboard & Đối soát Doanh thu"])
+                UC_ADMIN(["UC18: Quản lý Tài khoản Admin (Anti-Lockout)"])
+            end
         end
     end
 
@@ -78,20 +88,20 @@ flowchart LR
 
 ---
 
-## UC-02: Chi tiết Phân hệ Khách hàng & Đặt vé (`Design/nmcnpm`)
+## UC-02: Chi tiết Phân hệ Khách hàng & Đặt vé (`ViVuViet-frontend-user`)
 
 ```mermaid
 flowchart LR
-    Customer(["Khách hàng\n(CUSTOMER)"])
+    Customer(["Khách hàng<br/>(CUSTOMER)"])
 
     subgraph BookingSys["Phân hệ Khách hàng & Đặt vé"]
-        UC_SEARCH(("Tìm chuyến theo điểm đi,\nđiểm đến & ngày"))
-        UC_DETAIL(("Xem chi tiết chuyến &\ntrạng thái ghế trống"))
-        UC_HOLD(("Chọn ghế & Tạo đơn giữ chỗ\n(5 phút)"))
-        UC_LOCK(("Khóa ghế Pessimistic Lock &\nKiểm tra Partial Unique Index"))
-        UC_PRICE(("Tính giá vé qua\nFarePricingStrategy"))
+        UC_SEARCH(("Tìm chuyến theo điểm đi,<br/>điểm đến & ngày"))
+        UC_DETAIL(("Xem chi tiết chuyến &<br/>trạng thái ghế trống"))
+        UC_HOLD(("Chọn ghế & Tạo đơn giữ chỗ<br/>(5 phút)"))
+        UC_LOCK(("Khóa ghế Pessimistic Lock &<br/>Kiểm tra Partial Unique Index"))
+        UC_PRICE(("Tính giá vé qua<br/>FarePricingStrategy"))
         UC_CONFIRM(("Xác nhận đặt vé"))
-        UC_CANCEL(("Hủy đơn đặt vé &\nGiải phóng ghế"))
+        UC_CANCEL(("Hủy đơn đặt vé &<br/>Giải phóng ghế"))
         UC_HISTORY(("Xem danh sách chuyến của tôi"))
 
         UC_HOLD -.->|"«include»"| UC_LOCK
@@ -110,25 +120,25 @@ flowchart LR
 
 ---
 
-## UC-03: Chi tiết Phân hệ Quản trị Nhà xe (`nmcnpm-admin`)
+## UC-03: Chi tiết Phân hệ Quản trị Nhà xe (`ViVuViet-frontend-admin`)
 
 ```mermaid
 flowchart LR
-    Admin(["Quản trị Nhà xe\n(COMPANY_ADMIN)"])
+    Admin(["Quản trị Nhà xe<br/>(COMPANY_ADMIN)"])
 
     subgraph AdminSys["Phân hệ Quản trị & Điều hành Nhà xe"]
-        UC_DASH(("Xem Dashboard 1-API\n(KPI + Thống kê tài khoản)"))
-        UC_REV(("Xem Doanh thu theo ngày &\nĐối soát theo tuyến"))
+        UC_DASH(("Xem Dashboard 1-API<br/>(KPI + Thống kê tài khoản)"))
+        UC_REV(("Xem Doanh thu theo ngày &<br/>Đối soát theo tuyến"))
         UC_ROUTE(("CRUD Tuyến đường"))
-        UC_TRIP(("CRUD Chuyến xe &\nXuất bản / Hủy chuyến"))
-        UC_OBS(("Ghi nhật ký trạng thái\n(Observer TripHistoryEvent)"))
+        UC_TRIP(("CRUD Chuyến xe &<br/>Xuất bản / Hủy chuyến"))
+        UC_OBS(("Ghi nhật ký trạng thái<br/>(Observer TripHistoryEvent)"))
         UC_ASSIGN(("Phân công Xe & Tài xế"))
-        UC_CONFLICT(("Kiểm tra trùng lịch &\nTrigger cùng nhà xe"))
-        UC_VEH(("CRUD Xe, Cấu hình Sơ đồ ghế &\n4 loại Giấy tờ xe"))
-        UC_DRV(("CRUD Tài xế, Khóa/Mở &\nReset mật khẩu"))
-        UC_BOOK(("Quản lý Đơn đặt 7 tab Strategy &\nHủy đơn / Xem Khách hàng"))
-        UC_INC(("Xử lý Sự cố\n(OPEN → IN_PROGRESS → RESOLVED)"))
-        UC_ADM(("CRUD Tài khoản Admin &\nKiểm tra Anti-Lockout"))
+        UC_CONFLICT(("Kiểm tra trùng lịch &<br/>Trigger cùng nhà xe"))
+        UC_VEH(("CRUD Xe, Cấu hình Sơ đồ ghế &<br/>4 loại Giấy tờ xe"))
+        UC_DRV(("CRUD Tài xế, Khóa/Mở &<br/>Reset mật khẩu"))
+        UC_BOOK(("Quản lý Đơn đặt 7 tab Strategy &<br/>Hủy đơn / Xem Khách hàng"))
+        UC_INC(("Xử lý Sự cố<br/>(OPEN → IN_PROGRESS → RESOLVED)"))
+        UC_ADM(("CRUD Tài khoản Admin &<br/>Kiểm tra Anti-Lockout"))
 
         UC_TRIP -.->|"«include»"| UC_OBS
         UC_ASSIGN -.->|"«include»"| UC_CONFLICT
@@ -149,22 +159,22 @@ flowchart LR
 
 ---
 
-## UC-04: Chi tiết Phân hệ Ứng dụng Tài xế (`locdz`)
+## UC-04: Chi tiết Phân hệ Ứng dụng Tài xế (`ViVuViet-frontend-driver`)
 
 ```mermaid
 flowchart LR
-    Driver(["Tài xế\n(DRIVER)"])
+    Driver(["Tài xế<br/>(DRIVER)"])
 
     subgraph DriverSys["Phân hệ Tác nghiệp Tài xế"]
-        UC_LIST(("Xem danh sách chuyến được phân\n(/me/driver-trips)"))
-        UC_VEH(("Xem thông tin & giấy tờ xe\n(/me/driver-vehicle)"))
+        UC_LIST(("Xem danh sách chuyến được phân<br/>(/me/driver-trips)"))
+        UC_VEH(("Xem thông tin & giấy tờ xe<br/>(/me/driver-vehicle)"))
         UC_RESP(("Chấp nhận / Từ chối chuyến"))
-        UC_START(("Khởi hành chuyến\n(SCHEDULED → IN_PROGRESS)"))
-        UC_BOARD(("Điểm danh đón khách\n(BOARDED / PASSENGER_NO_SHOW)"))
-        UC_PAY(("Thu tiền mặt trên xe\n(Idempotent TicketCollection)"))
-        UC_INC(("Báo cáo sự cố dọc đường\n(Tạo TripIncident OPEN)"))
-        UC_DONE(("Hoàn thành chuyến\n(IN_PROGRESS → COMPLETED)"))
-        UC_HIST(("Tự động ghi TripHistoryEvent\n(Observer)"))
+        UC_START(("Khởi hành chuyến<br/>(SCHEDULED → IN_PROGRESS)"))
+        UC_BOARD(("Điểm danh đón khách<br/>(BOARDED / PASSENGER_NO_SHOW)"))
+        UC_PAY(("Thu tiền mặt trên xe<br/>(Idempotent TicketCollection)"))
+        UC_INC(("Báo cáo sự cố dọc đường<br/>(Tạo TripIncident OPEN)"))
+        UC_DONE(("Hoàn thành chuyến<br/>(IN_PROGRESS → COMPLETED)"))
+        UC_HIST(("Tự động ghi TripHistoryEvent<br/>(Observer)"))
 
         UC_START -.->|"«include»"| UC_HIST
         UC_DONE -.->|"«include»"| UC_HIST
@@ -188,11 +198,11 @@ flowchart LR
 
 | Mã UC | Nhóm chức năng | Tác nhân chính | Endpoint tiêu biểu | Feature / Sprint |
 |---|---|---|---|---|
-| **UC01–UC03** | Đăng ký, Đăng nhập JWT, Refresh, Logout Blacklist, Hồ sơ | Public, Customer, Driver, Admin | `POST /api/v1/auth/{register,login,refresh,logout}`, `GET/PUT /api/v1/me` | F3 (Sprint 1) |
-| **UC04–UC05** | Tra cứu Khu vực, Tìm chuyến công khai, Xem sơ đồ ghế | Public, Customer | `GET /api/v1/areas`, `GET /api/v1/public/trips/**` | F4 (Sprint 1) |
-| **UC06–UC07** | Giữ ghế 5p chống Double-Booking, Xác nhận, Hủy vé | Customer | `POST/GET /api/v1/bookings/**`, `POST /api/v1/bookings/{id}/cancel` | F6 (Sprint 2) |
-| **UC08–UC11** | Lịch chạy, Thông tin xe, Nhận/Khởi hành/Đón khách/Thu tiền/Báo sự cố | Driver | `GET/POST /api/v1/me/driver-trips/**`, `GET /api/v1/me/driver-vehicle` | F7 (Sprint 2) |
-| **UC12–UC14** | CRUD Tuyến, Chuyến, Xe/Sơ đồ ghế/Giấy tờ, Tài xế & Phân công | Company Admin | `/api/v1/bus-companies/{companyId}/{routes,trips,vehicles,drivers}/**` | F4 (S1), F7 (S2) |
-| **UC15** | Quản lý Đơn đặt 7 tab Strategy & Danh sách Khách hàng | Company Admin | `/api/v1/bus-companies/{companyId}/{bookings,customers}/**` | F6 (Sprint 2) |
-| **UC16** | Tiếp nhận & Xử lý Sự cố chuyến xe (`OPEN → IN_PROGRESS → RESOLVED`) | Company Admin | `/api/v1/bus-companies/{companyId}/incidents/**` | F10 (Sprint 3) |
-| **UC17–UC18** | Dashboard 1-API, Đối soát Doanh thu & CRUD Tài khoản Admin Anti-Lockout | Company Admin | `/api/v1/bus-companies/{companyId}/{dashboard,revenue,admins}/**` | F8 (S2), F9 (S3) |
+| **UC01–UC03** | Đăng ký, Đăng nhập JWT, Refresh, Logout Blacklist, Hồ sơ | Public, Customer, Driver, Admin | `POST /auth/{register,login,refresh,logout}`, `GET/PATCH /me/profile` | F3 (Sprint 1) |
+| **UC04–UC05** | Tra cứu Khu vực, Tìm chuyến công khai, Xem sơ đồ ghế | Public, Customer | `GET /areas`, `GET /trips/**` | F4 (Sprint 1) |
+| **UC06–UC07** | Giữ ghế 5p chống Double-Booking, Xác nhận, Hủy vé | Customer | `POST/GET /me/bookings/**`, `POST /me/bookings/{id}/{confirm,cancel}` | F6 (Sprint 2) |
+| **UC08–UC11** | Lịch chạy, Thông tin xe, Nhận/Khởi hành/Đón khách/Thu tiền/Báo sự cố | Driver | `GET/POST/PATCH /me/driver-trips/**`, `GET /me/driver-vehicle` | F7 (Sprint 2) |
+| **UC12–UC14** | CRUD Tuyến, Chuyến, Xe/Sơ đồ ghế/Giấy tờ, Tài xế & Phân công | Company Admin | `/bus-companies/{companyId}/{routes,trips,vehicles,drivers}/**` | F4 (S1), F7 (S2) |
+| **UC15** | Quản lý Đơn đặt 7 tab Strategy & Danh sách Khách hàng | Company Admin | `/bus-companies/{companyId}/{bookings,customers}/**` | F6 (Sprint 2) |
+| **UC16** | Tiếp nhận & Xử lý Sự cố chuyến xe (`OPEN → IN_PROGRESS → RESOLVED`) | Company Admin | `/bus-companies/{companyId}/incidents`, `/bus-companies/{companyId}/trips/{tripId}/incidents/{incidentId}/{start,resolve}` | F10 (Sprint 3) |
+| **UC17–UC18** | Dashboard 1-API, Đối soát Doanh thu & CRUD Tài khoản Admin Anti-Lockout | Company Admin | `GET /bus-companies/{companyId}/dashboard/overview`, `GET /bus-companies/{companyId}/reports/revenue/overview`, `/bus-companies/{companyId}/admins/**` | F8 (S2), F9 (S3) |

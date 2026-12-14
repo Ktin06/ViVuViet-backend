@@ -153,6 +153,6 @@ com.example.vivuviet
 
 - [ ] `./mvnw test` chạy pass **100%** (bao gồm Unit Test cho Strategy/Observer và Integration Test cho luồng Auth, Route, Trip, Booking, Driver).
 - [ ] Flyway migration (`V1..V7`) chạy sạch trên PostgreSQL trống và `spring.jpa.hibernate.ddl-auto=validate` pass không lỗi.
-- [ ] Không phát sinh lỗi N+1 query ở các API danh sách; mỗi màn hình chỉ cần 1–2 API theo [API_CONTRACT_OPTIMIZED.md](file:///E:/NMCNPM/API_CONTRACT_OPTIMIZED.md).
+- [ ] Không phát sinh lỗi N+1 query ở các API danh sách; mỗi màn hình chỉ cần 1–2 API theo [API_CONTRACT_OPTIMIZED.md](API_CONTRACT_OPTIMIZED.md).
 - [ ] Đã cập nhật OpenAPI/Swagger và tài liệu API nếu có thêm/đổi field DTO.
 - [ ] Không commit file tạm, `.env` hay log debug.

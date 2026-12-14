@@ -5,22 +5,22 @@
 ```mermaid
 flowchart TD
     subgraph Clients["3 Ứng dụng Frontend (Next.js / React)"]
-        AdminFE["Admin Portal\n(nmcnpm-admin)"]
-        CustomerFE["Customer Web\n(nmcnpm)"]
-        DriverFE["Driver App\n(locdz)"]
+        AdminFE["Admin Portal<br/>(ViVuViet-frontend-admin)"]
+        CustomerFE["Customer Web<br/>(ViVuViet-frontend-user)"]
+        DriverFE["Driver App<br/>(ViVuViet-frontend-driver)"]
     end
 
     subgraph Backend["ViVuViet Backend — Spring Boot 4 / Java 17"]
-        Security["Security & Auth Layer\n(SecurityConfig, JwtAuthenticationFilter,\nJwtService, CompanyAuthorization)"]
-        Controllers["Presentation Layer — MVC\n(17 @RestController, 72 REST Endpoints,\nGlobalExceptionHandler)"]
-        Services["Business Logic Layer\n(14 @Service Implementations)"]
-        Patterns["Design Pattern Modules\n- Strategy: FarePricingStrategy, BookingViewFilterStrategy\n- Observer: TripStateChangedEvent -> TripHistoryEventListener"]
-        Repos["Data Access Layer\n(22 Spring Data JPA Repositories)"]
+        Security["Security & Auth Layer<br/>(SecurityConfig, JwtAuthenticationFilter,<br/>JwtService, CompanyAuthorization)"]
+        Controllers["Presentation Layer — MVC<br/>(17 @RestController, 72 REST Endpoints,<br/>GlobalExceptionHandler)"]
+        Services["Business Logic Layer<br/>(14 @Service Implementations)"]
+        Patterns["Design Pattern Modules<br/>- Strategy: FarePricingStrategy, BookingViewFilterStrategy<br/>- Observer: TripStateChangedEvent -> TripHistoryEventListener"]
+        Repos["Data Access Layer<br/>(22 Spring Data JPA Repositories)"]
     end
 
     subgraph DataLayer["Persistence & Migration"]
-        Flyway["Flyway Migrations\n(V1..V8)"]
-        Postgres[("PostgreSQL 16\n22 Tables (4NF) + 5 Triggers")]
+        Flyway["Flyway Migrations<br/>(V1..V8)"]
+        Postgres[("PostgreSQL 16<br/>22 Tables (4NF) + 5 Triggers")]
     end
 
     AdminFE -->|HTTPS / REST + Bearer JWT| Security

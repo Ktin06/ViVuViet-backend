@@ -1,9 +1,9 @@
 # ViVuViet Backend (4NF + Flyway + Spring Boot 4)
 
 Backend hệ thống đặt vé & điều hành xe khách **ViVuViet**, phục vụ đồng thời 3 Frontend:
-- **Khách hàng (`Design/nmcnpm`)**
-- **Quản trị Nhà xe (`nmcnpm-admin`)**
-- **Ứng dụng Tài xế (`locdz`)**
+- **Khách hàng (`ViVuViet-frontend-user`)**
+- **Quản trị Nhà xe (`ViVuViet-frontend-admin`)**
+- **Ứng dụng Tài xế (`ViVuViet-frontend-driver`)**
 
 ## 1. Kiến trúc & Điểm nổi bật
 
@@ -54,7 +54,7 @@ Mật khẩu mặc định cho tất cả tài khoản demo: **`Password123!`**
 Bao gồm:
 - `ViVuVietApplicationTests`: Smoke test khởi động Spring Context.
 - `AuthAndTripIntegrationTests`: Luồng Sprint 1 (Register, Login 1-API, Refresh Rotation, Logout Blacklist, Route, Trip, Assign, Publish, Public Search, Observer History).
-- `Sprint2BookingDriverDashboardTests`: Luồng Sprint 2 (Vehicle + Auto Inspection Document, In-place SeatLayout, Driver Admin + 403 License Guard, **2-Thread Concurrency Double-Booking Test**, Strategy Pattern 7-tab `statusCounts`, Driver App `locdz` + Idempotent/Conflict `collect-payment` + `PASSENGER_NO_SHOW`, Dashboard Overview 1-API, Revenue & Reconciliation Overview 1-API).
+- `Sprint2BookingDriverDashboardTests`: Luồng Sprint 2 (Vehicle + Auto Inspection Document, In-place SeatLayout, Driver Admin + 403 License Guard, **2-Thread Concurrency Double-Booking Test**, Strategy Pattern 7-tab `statusCounts`, Driver App `ViVuViet-frontend-driver` + Idempotent/Conflict `collect-payment` + `PASSENGER_NO_SHOW`, Dashboard Overview 1-API, Revenue & Reconciliation Overview 1-API).
 
 ---
 
