@@ -240,3 +240,37 @@ classDiagram
     DriverServiceImpl ..> TripStateChangedEvent : publishes
     TripHistoryEventListener ..> TripStateChangedEvent : observes
 ```
+
+---
+
+## 3. Ánh xạ đầy đủ 22 JPA `@Entity` ↔ 22 Bảng PostgreSQL
+
+Sơ đồ lớp ở Mục 1 chỉ biểu diễn **13 Core Domain Entities** (cùng lớp cha trừu tượng `@MappedSuperclass` là `BaseEntity`) để giữ sơ đồ trực quan. Toàn bộ tầng Persistence thực tế gồm **22 `@Entity` JPA** ánh xạ **1-1** với **22 bảng chuẩn 4NF** trong [docs/DATABASE.md](../DATABASE.md):
+
+- **13 Core Domain Entities** (hiển thị trong sơ đồ Mục 1): `UserAccount`, `BusCompany`, `CompanyMember`, `DriverProfile`, `Route`, `Vehicle`, `SeatLayout`, `Trip`, `TripSeat`, `Booking`, `Ticket`, `TicketCollection`, `TripIncident`.
+- **9 Supporting Entities** (các bảng xác thực/phiên, phân quyền đa trị, cấu hình khu vực/ghế mẫu và điều hành/audit phụ trợ): `Area`, `AuthSession`, `BlacklistToken`, `CompanyMemberRole`, `SeatLayoutSeat`, `TripDriverAssignment`, `TripHistoryEvent`, `TripVehicleAssignment`, `VehicleDocument`.
+
+| # | JPA `@Entity` Class | Package (`com.example.vivuviet.entity.*`) | Bảng PostgreSQL (`@Table`) | Kế thừa `BaseEntity` | Nhóm trong tài liệu |
+|---|---|---|---|---|---|
+| 1 | `UserAccount` | `auth` | `users` | Có | Core Domain (Mục 1) |
+| 2 | `AuthSession` | `auth` | `auth_sessions` | Không | Supporting |
+| 3 | `BlacklistToken` | `auth` | `blacklist_tokens` | Không | Supporting |
+| 4 | `BusCompany` | `company` | `bus_companies` | Có | Core Domain (Mục 1) |
+| 5 | `CompanyMember` | `company` | `company_members` | Có | Core Domain (Mục 1) |
+| 6 | `CompanyMemberRole` | `company` | `company_member_roles` | Không | Supporting |
+| 7 | `DriverProfile` | `company` | `driver_profiles` | Có | Core Domain (Mục 1) |
+| 8 | `Area` | `route` | `areas` | Có | Supporting |
+| 9 | `Route` | `route` | `routes` | Có | Core Domain (Mục 1) |
+| 10 | `Vehicle` | `vehicle` | `vehicles` | Có | Core Domain (Mục 1) |
+| 11 | `VehicleDocument` | `vehicle` | `vehicle_documents` | Có | Supporting |
+| 12 | `SeatLayout` | `vehicle` | `seat_layouts` | Có | Core Domain (Mục 1) |
+| 13 | `SeatLayoutSeat` | `vehicle` | `seat_layout_seats` | Không | Supporting |
+| 14 | `Trip` | `trip` | `trips` | Có | Core Domain (Mục 1) |
+| 15 | `TripVehicleAssignment` | `trip` | `trip_vehicle_assignments` | Có | Supporting |
+| 16 | `TripDriverAssignment` | `trip` | `trip_driver_assignments` | Có | Supporting |
+| 17 | `TripHistoryEvent` | `trip` | `trip_history_events` | Không | Supporting (Observer — Mục 2) |
+| 18 | `TripIncident` | `trip` | `trip_incidents` | Có | Core Domain (Mục 1) |
+| 19 | `TripSeat` | `booking` | `trip_seats` | Không | Core Domain (Mục 1) |
+| 20 | `Booking` | `booking` | `bookings` | Có | Core Domain (Mục 1) |
+| 21 | `Ticket` | `booking` | `tickets` | Có | Core Domain (Mục 1) |
+| 22 | `TicketCollection` | `booking` | `ticket_collections` | Không | Core Domain (Mục 1) |

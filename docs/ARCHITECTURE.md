@@ -13,7 +13,7 @@ flowchart TD
     subgraph Backend["ViVuViet Backend — Spring Boot 4 / Java 17"]
         Security["Security & Auth Layer<br/>(SecurityConfig, JwtAuthenticationFilter,<br/>JwtService, CompanyAuthorization)"]
         Controllers["Presentation Layer — MVC<br/>(17 @RestController, 72 REST Endpoints,<br/>GlobalExceptionHandler)"]
-        Services["Business Logic Layer<br/>(14 @Service Implementations)"]
+        Services["Business Logic Layer<br/>(16 @Service: 14 Domain ServiceImpl + 2 Security/Auth Services)"]
         Patterns["Design Pattern Modules<br/>- Strategy: FarePricingStrategy, BookingViewFilterStrategy<br/>- Observer: TripStateChangedEvent -> TripHistoryEventListener"]
         Repos["Data Access Layer<br/>(22 Spring Data JPA Repositories)"]
     end
@@ -55,7 +55,7 @@ flowchart TD
 
 | # | Design Pattern | Cài đặt thực tế trong mã nguồn | Số lượng / Vị trí |
 |---|---|---|---|
-| 1 | **Singleton** | Spring IoC Container quản lý vòng đời singleton mặc định cho toàn bộ bean (`@RestController`, `@Service`, `@Repository`, `@Component`, `@Configuration`, `@Bean` như `PasswordEncoder`, `SecurityFilterChain`). | **~60+ Singleton beans** (`17` Controller + `14` Service + `22` Repo + `10+` Component/Config) |
+| 1 | **Singleton** | Spring IoC Container quản lý vòng đời singleton mặc định cho toàn bộ bean (`@RestController`, `@Service`, `@Repository`, `@Component`, `@Configuration`, `@Bean` như `PasswordEncoder`, `SecurityFilterChain`). | **65 Singleton beans** (`17` Controller + `16` Service + `22` Repo + `2` Configuration + `8` Component) |
 | 2 | **MVC Architecture** | Phân tách chặt `Controller` ↔ `DTO (Request/Response)` ↔ `Service` ↔ `Repository/Entity`. | Toàn bộ `src/main/java/com/example/vivuviet/` |
 | 3 | **Repository** | 22 Spring Data JPA Repository interface tách biệt truy vấn SQL/JPQL và khóa `PESSIMISTIC_WRITE` khỏi tầng Service. | `repository/{auth,booking,company,route,trip,vehicle}/*Repository.java` |
 | 4 | **Strategy** | **2 cụm Strategy chuẩn GoF:**<br>1. `FarePricingStrategy` (`TripFarePricingStrategy`, `HolidaySurchargeFareStrategy`) — mở rộng chính sách giá không sửa `BookingService`.<br>2. `BookingViewFilterStrategy` + `BookingViewFilterRegistry` (7 chiến lược lọc & phân loại `HOLDING`, `EXPIRED`, `CANCELLED`, `COMPLETED`, `PICKED_UP`, `NO_SHOW`, `BOOKED`). | `strategy/pricing/**` & `strategy/booking/**` |
