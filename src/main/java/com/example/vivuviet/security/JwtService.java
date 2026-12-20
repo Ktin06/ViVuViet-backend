@@ -1,5 +1,7 @@
 package com.example.vivuviet.security;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
@@ -18,15 +20,21 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class JwtService {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
     private static final String HMAC_ALG = "HmacSHA256";
     private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder URL_DECODER = Base64.getUrlDecoder();
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final Set<String> INSECURE_PLACEHOLDER_SECRETS = Set.of(
+            "change-this-to-a-strong-secret-at-least-32-characters",
+            "dev-only-secret-key-change-me-at-least-32-bytes"
+    );
 
     private final byte[] secretBytes;
     private final long accessTokenSeconds;
@@ -34,15 +42,23 @@ public class JwtService {
     private final ObjectMapper objectMapper;
 
     public JwtService(
-            @Value("${app.auth.jwt-secret}") String jwtSecret,
+            @Value("${app.auth.jwt-secret:}") String jwtSecret,
             @Value("${app.auth.access-token-seconds:3600}") long accessTokenSeconds,
             @Value("${app.auth.refresh-token-days:14}") long refreshTokenDays,
             ObjectMapper objectMapper
     ) {
-        if (jwtSecret == null || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
-            throw new IllegalArgumentException("app.auth.jwt-secret must be at least 32 bytes");
+        if (jwtSecret == null || jwtSecret.isBlank() || INSECURE_PLACEHOLDER_SECRETS.contains(jwtSecret.trim())) {
+            byte[] generated = new byte[32];
+            SECURE_RANDOM.nextBytes(generated);
+            this.secretBytes = generated;
+            log.warn("AUTH_JWT_SECRET is unset or uses a public placeholder; generated an ephemeral 256-bit signing key in memory");
+        } else {
+            byte[] candidate = jwtSecret.getBytes(StandardCharsets.UTF_8);
+            if (candidate.length < 32) {
+                throw new IllegalArgumentException("app.auth.jwt-secret must be at least 32 bytes");
+            }
+            this.secretBytes = candidate;
         }
-        this.secretBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
         this.accessTokenSeconds = accessTokenSeconds;
         this.refreshTokenDays = refreshTokenDays;
         this.objectMapper = objectMapper;

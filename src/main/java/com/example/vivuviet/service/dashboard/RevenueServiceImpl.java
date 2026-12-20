@@ -72,8 +72,9 @@ public class RevenueServiceImpl implements RevenueService {
         List<Ticket> prevConfirmedTickets = prevAllTickets.stream().filter(t -> t.getStatus() == TicketStatus.CONFIRMED).toList();
         long cancelledTickets = allTickets.stream().filter(t -> t.getStatus() == TicketStatus.CANCELLED).count();
 
-        Map<UUID, TicketCollection> collections = loadCollections(confirmedTickets);
-        Map<UUID, TicketCollection> prevCollections = loadCollections(prevConfirmedTickets);
+        // Actual cash collected must include all ticket_collections regardless of later ticket/trip cancellation (BR-26)
+        Map<UUID, TicketCollection> collections = loadCollections(allTickets);
+        Map<UUID, TicketCollection> prevCollections = loadCollections(prevAllTickets);
 
         long totalRevenue = matchingTickets.stream().mapToLong(Ticket::getFareAmount).sum();
         long prevRevenue = prevMatchingTickets.stream().mapToLong(Ticket::getFareAmount).sum();
@@ -84,6 +85,8 @@ public class RevenueServiceImpl implements RevenueService {
         Map<LocalDate, List<Ticket>> matchingByDate = matchingTickets.stream()
                 .collect(Collectors.groupingBy(t -> t.getBooking().getTrip().getDepartureAt().atZoneSameInstant(zoneId).toLocalDate()));
         Map<LocalDate, List<Ticket>> confirmedByDate = confirmedTickets.stream()
+                .collect(Collectors.groupingBy(t -> t.getBooking().getTrip().getDepartureAt().atZoneSameInstant(zoneId).toLocalDate()));
+        Map<LocalDate, List<Ticket>> allByDate = allTickets.stream()
                 .collect(Collectors.groupingBy(t -> t.getBooking().getTrip().getDepartureAt().atZoneSameInstant(zoneId).toLocalDate()));
 
         List<RevenueOverviewResponse.PeriodItem> periods = new ArrayList<>();
@@ -97,13 +100,14 @@ public class RevenueServiceImpl implements RevenueService {
                     .build());
 
             List<Ticket> cDay = confirmedByDate.getOrDefault(d, List.of());
+            List<Ticket> aDay = allByDate.getOrDefault(d, List.of());
             long dayExpected = cDay.stream().mapToLong(Ticket::getFareAmount).sum();
-            long dayCollected = cDay.stream()
+            long dayCollected = aDay.stream()
                     .map(t -> collections.get(t.getId()))
                     .filter(c -> c != null)
                     .mapToLong(TicketCollection::getCollectedAmount)
                     .sum();
-            long dayCollectedCount = cDay.stream().filter(t -> collections.containsKey(t.getId())).count();
+            long dayCollectedCount = aDay.stream().filter(t -> collections.containsKey(t.getId())).count();
             daily.add(RevenueOverviewResponse.DailyCollectionItem.builder()
                     .date(d)
                     .expectedRevenue(dayExpected)
@@ -113,9 +117,10 @@ public class RevenueServiceImpl implements RevenueService {
                     .build());
         }
 
+        long confirmedCollectedCount = confirmedTickets.stream().filter(t -> collections.containsKey(t.getId())).count();
         Double collectionRate = confirmedTickets.isEmpty()
                 ? null
-                : Math.round((collections.size() * 1000.0) / confirmedTickets.size()) / 10.0;
+                : Math.round((confirmedCollectedCount * 1000.0) / confirmedTickets.size()) / 10.0;
 
         RevenueOverviewResponse.ReportBlock reportBlock = RevenueOverviewResponse.ReportBlock.builder()
                 .from(effectiveFrom)
@@ -141,13 +146,18 @@ public class RevenueServiceImpl implements RevenueService {
                 .build();
 
         // 2. By Route
-        Map<UUID, List<Ticket>> confirmedByRoute = confirmedTickets.stream()
+        Map<UUID, List<Ticket>> allByRoute = allTickets.stream()
                 .collect(Collectors.groupingBy(t -> t.getBooking().getTrip().getRoute().getId()));
-        List<RevenueOverviewResponse.RouteRevenueItem> byRoute = confirmedByRoute.entrySet().stream()
+        List<RevenueOverviewResponse.RouteRevenueItem> byRoute = allByRoute.entrySet().stream()
+                .filter(e -> e.getValue().stream().anyMatch(
+                        t -> t.getStatus() == TicketStatus.CONFIRMED || collections.containsKey(t.getId())))
                 .map(e -> {
                     List<Ticket> rTickets = e.getValue();
                     Route r = rTickets.get(0).getBooking().getTrip().getRoute();
-                    long expected = rTickets.stream().mapToLong(Ticket::getFareAmount).sum();
+                    long expected = rTickets.stream()
+                            .filter(t -> t.getStatus() == TicketStatus.CONFIRMED)
+                            .mapToLong(Ticket::getFareAmount)
+                            .sum();
                     long collected = rTickets.stream()
                             .map(t -> collections.get(t.getId()))
                             .filter(c -> c != null)
@@ -169,6 +179,8 @@ public class RevenueServiceImpl implements RevenueService {
         // 3. Reconciliation per Trip
         Map<UUID, List<Ticket>> confirmedByTrip = confirmedTickets.stream()
                 .collect(Collectors.groupingBy(t -> t.getBooking().getTrip().getId()));
+        Map<UUID, List<Ticket>> allByTrip = allTickets.stream()
+                .collect(Collectors.groupingBy(t -> t.getBooking().getTrip().getId()));
 
         List<RevenueOverviewResponse.ReconciliationBlock.TripReconciliationItem> recTrips = new ArrayList<>();
         long mismatched = 0;
@@ -179,21 +191,22 @@ public class RevenueServiceImpl implements RevenueService {
         long totalWages = 0;
 
         for (Trip trip : trips) {
-            List<Ticket> tTickets = confirmedByTrip.getOrDefault(trip.getId(), List.of());
-            long expected = tTickets.stream().mapToLong(Ticket::getFareAmount).sum();
-            long collected = tTickets.stream()
+            List<Ticket> tConfirmed = confirmedByTrip.getOrDefault(trip.getId(), List.of());
+            List<Ticket> tAll = allByTrip.getOrDefault(trip.getId(), List.of());
+            long expected = tConfirmed.stream().mapToLong(Ticket::getFareAmount).sum();
+            long collected = tAll.stream()
                     .map(t -> collections.get(t.getId()))
                     .filter(c -> c != null)
                     .mapToLong(TicketCollection::getCollectedAmount)
                     .sum();
-            long colCount = tTickets.stream().filter(t -> collections.containsKey(t.getId())).count();
+            long colCount = tAll.stream().filter(t -> collections.containsKey(t.getId())).count();
             long diff = collected - expected;
             if (diff != 0) {
                 mismatched++;
             }
             long wage = trip.getDriverWage() != null ? trip.getDriverWage() : 0L;
 
-            totalBooked += tTickets.size();
+            totalBooked += tConfirmed.size();
             totalCollectedTickets += colCount;
             totalExpected += expected;
             totalCollected += collected;
@@ -205,7 +218,7 @@ public class RevenueServiceImpl implements RevenueService {
                     .routeId(trip.getRoute().getId())
                     .routeName(trip.getRoute().getName())
                     .departureAt(trip.getDepartureAt())
-                    .bookedTickets(tTickets.size())
+                    .bookedTickets(tConfirmed.size())
                     .collectedTickets(colCount)
                     .expectedRevenue(expected)
                     .collectedRevenue(collected)

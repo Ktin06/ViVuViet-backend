@@ -44,7 +44,7 @@ Backend đọc cấu hình từ biến môi trường hệ thống hoặc file `
 | `DB_NAME` | `vivuviet` | Chỉ dùng cho Docker Compose | Tên database cho container `postgres` và profile `docker`. |
 | `DB_USERNAME` | `postgres` | **Có** | Tên đăng nhập PostgreSQL. |
 | `DB_PASSWORD` | `postgres` | **Có** | Mật khẩu PostgreSQL. |
-| `AUTH_JWT_SECRET` | `dev-only-secret-key-change-me-at-least-32-bytes` | **Có** | Chuỗi bí mật ký JWT HS256 (**bắt buộc ≥ 32 ký tự**, tuyệt đối không dùng giá trị mặc định trên Production). |
+| `AUTH_JWT_SECRET` | *(rỗng → tự sinh khóa ngẫu nhiên 256-bit trong RAM)* | **Có** | Chuỗi bí mật ký JWT HS256 (**bắt buộc ≥ 32 bytes**). Nếu để trống hoặc dùng chuỗi mẫu công khai khi chạy local/Docker nhanh, `JwtService` tự sinh khóa ngẫu nhiên 256-bit bằng `SecureRandom` trong bộ nhớ (không lưu cứng trong repo). |
 | `AUTH_ACCESS_TOKEN_SECONDS` | `3600` | Không | Thời hạn Access Token tính theo giây (mặc định 1 giờ). |
 | `AUTH_REFRESH_TOKEN_DAYS` | `14` | Không | Thời hạn Refresh Token tính theo ngày (mặc định 14 ngày). |
 | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:3001,http://localhost:3002` | **Có** | Danh sách origin Frontend được phép gọi API, phân tách bằng dấu phẩy (Local + Cloudflare Pages `.pages.dev`, **không có dấu `/` cuối URL và không bọc dấu ngoặc kép**). |
@@ -179,7 +179,7 @@ NEXT_PUBLIC_API_BASE_URL=https://vivuviet-backend-abq6.onrender.com
 ## 8. CI/CD Pipeline (GitHub Actions)
 
 Workflow [.github/workflows/backend.yml](../.github/workflows/backend.yml) tự động chạy trên `ubuntu-latest` (Temurin JDK 17) mỗi khi `push` vào `main`, `feat/**`, `fix/**`, `test/**`, `docs/**` hoặc mở Pull Request vào `main`:
-1. Chạy toàn bộ bộ kiểm thử tự động Unit & Integration Tests (`./mvnw test -B` — 27 test suites / 125 cases).
+1. Chạy toàn bộ bộ kiểm thử tự động Unit & Integration Tests (`./mvnw test -B` — 27 test suites / 141 cases).
 2. Biên dịch & đóng gói production JAR (`./mvnw package -DskipTests -B`) để đảm bảo nhánh `main` luôn sạch build trước khi Render tự động deploy.
 
 ---

@@ -6,6 +6,7 @@ import com.example.vivuviet.dto.response.booking.BookingResponse;
 import com.example.vivuviet.entity.auth.UserAccount;
 import com.example.vivuviet.entity.booking.Booking;
 import com.example.vivuviet.entity.booking.Ticket;
+import com.example.vivuviet.entity.booking.TicketCollection;
 import com.example.vivuviet.entity.booking.TripSeat;
 import com.example.vivuviet.entity.company.BusCompany;
 import com.example.vivuviet.entity.route.Area;
@@ -231,6 +232,109 @@ class BookingServiceImplTest {
         assertThatThrownBy(() -> bookingService.cancelCustomerBooking(customer, booking.getId(), new CancelBookingRequest()))
                 .isInstanceOf(ApplicationException.class)
                 .hasMessageContaining("hết hạn");
+    }
+
+    @Test
+    void createBooking_contactPhoneOnlyDashes_throwsBadRequest() {
+        CreateBookingRequest req = buildRequest(seatA1.getId());
+        req.setContactPhone("---");
+
+        assertThatThrownBy(() -> bookingService.createBooking(customer, req))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void confirmBooking_tripAlreadyInProgress_throwsConflict() {
+        trip.setStatus(TripStatus.IN_PROGRESS);
+        trip.setSalesStatus(TripSalesStatus.CLOSED);
+        trip.setActualDepartureAt(OffsetDateTime.now(ZoneOffset.UTC));
+
+        Booking booking = new Booking();
+        booking.setId(UUID.randomUUID());
+        booking.setTrip(trip);
+        booking.setCustomer(customer);
+        booking.setStatus(BookingStatus.HOLDING);
+        booking.setHoldExpiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(4));
+
+        when(bookingRepository.findByIdAndCustomerIdForUpdate(booking.getId(), customer.getId()))
+                .thenReturn(Optional.of(booking));
+        when(ticketRepository.findAllByBookingId(booking.getId())).thenReturn(List.of());
+
+        assertThatThrownBy(() -> bookingService.confirmBooking(customer, booking.getId()))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(409);
+    }
+
+    @Test
+    void cancelCustomerBooking_afterPaymentCollected_throwsConflict() {
+        Booking booking = new Booking();
+        booking.setId(UUID.randomUUID());
+        booking.setTrip(trip);
+        booking.setCustomer(customer);
+        booking.setStatus(BookingStatus.CONFIRMED);
+
+        Ticket t = new Ticket();
+        t.setId(UUID.randomUUID());
+        t.setBooking(booking);
+        t.setTripSeat(seatA1);
+        t.setStatus(TicketStatus.CONFIRMED);
+        t.setPassengerTripStatus(PassengerTripStatus.WAITING_PICKUP);
+
+        TicketCollection col = new TicketCollection();
+        col.setTicketId(t.getId());
+        col.setCollectedAmount(120_000L);
+
+        when(bookingRepository.findByIdAndCustomerIdForUpdate(booking.getId(), customer.getId()))
+                .thenReturn(Optional.of(booking));
+        when(ticketRepository.findAllByBookingId(booking.getId())).thenReturn(List.of(t));
+        when(ticketCollectionRepository.findAllByTicketIdInWithCollector(List.of(t.getId())))
+                .thenReturn(List.of(col));
+
+        assertThatThrownBy(() -> bookingService.cancelCustomerBooking(customer, booking.getId(), new CancelBookingRequest()))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(409);
+    }
+
+    @Test
+    void cancelCustomerBooking_tripInProgressOrCompleted_throwsConflict() {
+        trip.setStatus(TripStatus.IN_PROGRESS);
+        Booking booking = new Booking();
+        booking.setId(UUID.randomUUID());
+        booking.setTrip(trip);
+        booking.setCustomer(customer);
+        booking.setStatus(BookingStatus.CONFIRMED);
+
+        Ticket t = new Ticket();
+        t.setId(UUID.randomUUID());
+        t.setBooking(booking);
+        t.setTripSeat(seatA1);
+        t.setStatus(TicketStatus.CONFIRMED);
+        t.setPassengerTripStatus(PassengerTripStatus.PICKED_UP);
+
+        when(bookingRepository.findByIdAndCustomerIdForUpdate(booking.getId(), customer.getId()))
+                .thenReturn(Optional.of(booking));
+        when(ticketRepository.findAllByBookingId(booking.getId())).thenReturn(List.of(t));
+        when(ticketCollectionRepository.findAllByTicketIdInWithCollector(List.of(t.getId()))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> bookingService.cancelCustomerBooking(customer, booking.getId(), new CancelBookingRequest()))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(409);
+    }
+
+    @Test
+    void cancelCustomerBooking_reasonExceeds500Chars_throwsBadRequest() {
+        CancelBookingRequest req = new CancelBookingRequest();
+        req.setReason("x".repeat(501));
+
+        assertThatThrownBy(() -> bookingService.cancelCustomerBooking(customer, UUID.randomUUID(), req))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(400);
     }
 
     private CreateBookingRequest buildRequest(UUID seatId) {

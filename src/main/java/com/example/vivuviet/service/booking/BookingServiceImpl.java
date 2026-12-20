@@ -79,9 +79,37 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse createBooking(UserAccount customer, CreateBookingRequest request) {
+        String contactName = NormalizationUtils.trimToNull(request.getContactName());
+        if (contactName == null) {
+            throw ApplicationException.badRequest("Tên người liên hệ không được để trống");
+        }
+        String contactPhone = NormalizationUtils.normalizePhone(request.getContactPhone());
+        if (contactPhone == null || !contactPhone.matches("^\\+?[0-9]{9,15}$")) {
+            throw ApplicationException.badRequest("Số điện thoại liên hệ không hợp lệ");
+        }
+        String contactEmail = NormalizationUtils.normalizeEmail(request.getContactEmail());
+        if (contactEmail != null && !contactEmail.contains("@")) {
+            throw ApplicationException.badRequest("Email liên hệ không hợp lệ");
+        }
+
         List<CreateBookingRequest.PassengerItem> items = request.getPassengers();
         Set<UUID> seatIds = new HashSet<>();
         for (CreateBookingRequest.PassengerItem item : items) {
+            if (NormalizationUtils.trimToNull(item.getPassengerName()) == null) {
+                throw ApplicationException.badRequest("Tên hành khách không được để trống");
+            }
+            if (NormalizationUtils.trimToNull(item.getPickupAddress()) == null) {
+                throw ApplicationException.badRequest("Điểm đón không được để trống");
+            }
+            if (NormalizationUtils.trimToNull(item.getDropoffAddress()) == null) {
+                throw ApplicationException.badRequest("Điểm trả không được để trống");
+            }
+            if (item.getPassengerPhone() != null && !item.getPassengerPhone().isBlank()) {
+                String pPhone = NormalizationUtils.normalizePhone(item.getPassengerPhone());
+                if (pPhone == null || !pPhone.matches("^\\+?[0-9]{9,15}$")) {
+                    throw ApplicationException.badRequest("Số điện thoại hành khách không hợp lệ");
+                }
+            }
             if (!seatIds.add(item.getSeatId())) {
                 throw ApplicationException.badRequest("Không được chọn trùng ghế trong cùng một đơn đặt vé");
             }
@@ -123,9 +151,9 @@ public class BookingServiceImpl implements BookingService {
         booking.setTrip(trip);
         booking.setCustomer(customer);
         booking.setBookingCode(generateUniqueBookingCode());
-        booking.setContactName(request.getContactName().trim());
-        booking.setContactPhone(NormalizationUtils.normalizePhone(request.getContactPhone()));
-        booking.setContactEmail(NormalizationUtils.normalizeEmail(request.getContactEmail()));
+        booking.setContactName(contactName);
+        booking.setContactPhone(contactPhone);
+        booking.setContactEmail(contactEmail);
         booking.setStatus(BookingStatus.HOLDING);
         booking.setHoldExpiresAt(now.plusMinutes(HOLD_MINUTES));
 
@@ -152,9 +180,13 @@ public class BookingServiceImpl implements BookingService {
             }
             savedTickets = ticketRepository.saveAllAndFlush(savedTickets);
 
-            return toBookingResponse(booking, savedTickets, Map.of(), now);
+            return toBookingResponse(booking, savedTickets, Map.of(), now, false);
         } catch (DataIntegrityViolationException ex) {
-            throw ApplicationException.conflict("Ghế vừa được hành khách khác đặt, vui lòng chọn ghế khác");
+            String causeMsg = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : "";
+            if (causeMsg != null && causeMsg.contains("uk_tickets_active_seat")) {
+                throw ApplicationException.conflict("Ghế vừa được hành khách khác đặt, vui lòng chọn ghế khác");
+            }
+            throw ex;
         }
     }
 
@@ -168,10 +200,16 @@ public class BookingServiceImpl implements BookingService {
         List<Ticket> tickets = ticketRepository.findAllByBookingId(booking.getId());
 
         if (booking.getStatus() == BookingStatus.CONFIRMED) {
-            return toBookingResponse(booking, tickets, loadCollections(tickets), now);
+            return toBookingResponse(booking, tickets, loadCollections(tickets), now, false);
         }
         if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.EXPIRED) {
             throw ApplicationException.conflict("Đơn đặt vé đã hết hạn hoặc đã bị hủy");
+        }
+        Trip trip = booking.getTrip();
+        if (trip.getStatus() != TripStatus.SCHEDULED
+                || trip.getSalesStatus() != TripSalesStatus.OPEN
+                || trip.getActualDepartureAt() != null) {
+            throw ApplicationException.conflict("Chuyến xe đã xuất bến hoặc đã ngừng mở bán, không thể xác nhận giữ chỗ");
         }
         if (!booking.getHoldExpiresAt().isAfter(now)) {
             booking.setStatus(BookingStatus.EXPIRED);
@@ -191,19 +229,22 @@ public class BookingServiceImpl implements BookingService {
         bookingRepository.saveAndFlush(booking);
         ticketRepository.saveAllAndFlush(tickets);
 
-        return toBookingResponse(booking, tickets, loadCollections(tickets), now);
+        return toBookingResponse(booking, tickets, loadCollections(tickets), now, false);
     }
 
     @Override
     @Transactional
     public BookingResponse cancelCustomerBooking(UserAccount customer, UUID bookingId, CancelBookingRequest request) {
+        if (request != null && request.getReason() != null && request.getReason().length() > 500) {
+            throw ApplicationException.badRequest("Lý do hủy tối đa 500 ký tự");
+        }
         Booking booking = bookingRepository.findByIdAndCustomerIdForUpdate(bookingId, customer.getId())
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy đơn đặt vé"));
 
         String reason = (request != null && request.getReason() != null && !request.getReason().isBlank())
                 ? request.getReason().trim()
                 : "Khách hàng tự hủy";
-        return performCancel(booking, customer, reason);
+        return performCancel(booking, customer, reason, false);
     }
 
     @Override
@@ -224,7 +265,7 @@ public class BookingServiceImpl implements BookingService {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
 
         List<BookingResponse> items = content.stream()
-                .map(b -> toBookingResponse(b, ticketsByBooking.getOrDefault(b.getId(), List.of()), collections, now))
+                .map(b -> toBookingResponse(b, ticketsByBooking.getOrDefault(b.getId(), List.of()), collections, now, false))
                 .toList();
 
         return PageResponse.<BookingResponse>builder()
@@ -244,7 +285,7 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = bookingRepository.findByIdAndCustomerId(bookingId, customer.getId())
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy đơn đặt vé"));
         List<Ticket> tickets = ticketRepository.findAllByBookingId(booking.getId());
-        return toBookingResponse(booking, tickets, loadCollections(tickets), OffsetDateTime.now(ZoneOffset.UTC));
+        return toBookingResponse(booking, tickets, loadCollections(tickets), OffsetDateTime.now(ZoneOffset.UTC), false);
     }
 
     @Override
@@ -389,20 +430,42 @@ public class BookingServiceImpl implements BookingService {
         if (request == null || request.getReason() == null || request.getReason().isBlank()) {
             throw ApplicationException.badRequest("Vui lòng nhập lý do hủy đơn");
         }
+        if (request.getReason().length() > 500) {
+            throw ApplicationException.badRequest("Lý do hủy tối đa 500 ký tự");
+        }
         Booking booking = bookingRepository.findByIdAndCompanyIdForUpdate(bookingId, companyId)
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy đơn đặt vé"));
-        return performCancel(booking, actor, request.getReason().trim());
+        return performCancel(booking, actor, request.getReason().trim(), true);
     }
 
-    private BookingResponse performCancel(Booking booking, UserAccount actor, String reason) {
+    private BookingResponse performCancel(Booking booking, UserAccount actor, String reason, boolean adminAction) {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         List<Ticket> tickets = ticketRepository.findAllByBookingId(booking.getId());
+        Map<UUID, TicketCollection> collections = loadCollections(tickets);
 
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            return toBookingResponse(booking, tickets, loadCollections(tickets), now);
+            return toBookingResponse(booking, tickets, collections, now, adminAction);
         }
         if (booking.getStatus() == BookingStatus.EXPIRED) {
             throw ApplicationException.conflict("Không thể hủy đơn đặt vé đã hết hạn");
+        }
+
+        Trip trip = booking.getTrip();
+        if (trip.getStatus() == TripStatus.IN_PROGRESS
+                || trip.getStatus() == TripStatus.COMPLETED
+                || trip.getActualDepartureAt() != null) {
+            throw ApplicationException.conflict("Không thể hủy đơn đặt vé khi chuyến xe đã xuất bến hoặc đã hoàn thành");
+        }
+
+        boolean passengerBoarded = tickets.stream().anyMatch(t ->
+                t.getPassengerTripStatus() == PassengerTripStatus.PICKED_UP
+                        || t.getPassengerTripStatus() == PassengerTripStatus.DROPPED_OFF);
+        if (passengerBoarded) {
+            throw ApplicationException.conflict("Không thể hủy đơn đặt vé khi hành khách đã lên xe hoặc đã trả khách");
+        }
+
+        if (!adminAction && !collections.isEmpty()) {
+            throw ApplicationException.conflict("Không thể tự hủy đơn đặt vé đã thu tiền, vui lòng liên hệ nhà xe");
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
@@ -415,7 +478,7 @@ public class BookingServiceImpl implements BookingService {
         bookingRepository.saveAndFlush(booking);
         ticketRepository.saveAllAndFlush(tickets);
 
-        return toBookingResponse(booking, tickets, loadCollections(tickets), now);
+        return toBookingResponse(booking, tickets, collections, now, adminAction);
     }
 
     private void expireHolds(UUID tripId, OffsetDateTime now) {
@@ -499,6 +562,12 @@ public class BookingServiceImpl implements BookingService {
 
     public BookingResponse toBookingResponse(
             Booking booking, List<Ticket> tickets, Map<UUID, TicketCollection> collections, OffsetDateTime now) {
+        return toBookingResponse(booking, tickets, collections, now, true);
+    }
+
+    public BookingResponse toBookingResponse(
+            Booking booking, List<Ticket> tickets, Map<UUID, TicketCollection> collections,
+            OffsetDateTime now, boolean includeInternalActors) {
         Trip trip = booking.getTrip();
         Route route = trip.getRoute();
         long quotedTotal = tickets.stream().mapToLong(Ticket::getFareAmount).sum();
@@ -524,7 +593,9 @@ public class BookingServiceImpl implements BookingService {
                     .paymentCollected(col != null)
                     .collectedAmount(col != null ? col.getCollectedAmount() : null)
                     .collectedAt(col != null ? col.getCollectedAt() : null)
-                    .collectedBy(col != null ? col.getCollectedBy().getId() : null)
+                    .collectedBy(includeInternalActors && col != null && col.getCollectedBy() != null
+                            ? col.getCollectedBy().getId()
+                            : null)
                     .build();
         }).toList();
 
@@ -564,7 +635,9 @@ public class BookingServiceImpl implements BookingService {
                 .holdExpiresAt(booking.getHoldExpiresAt())
                 .confirmedAt(booking.getConfirmedAt())
                 .cancelledAt(booking.getCancelledAt())
-                .cancelledBy(booking.getCancelledBy() != null ? booking.getCancelledBy().getId() : null)
+                .cancelledBy(includeInternalActors && booking.getCancelledBy() != null
+                        ? booking.getCancelledBy().getId()
+                        : null)
                 .cancellationReason(booking.getCancellationReason())
                 .createdAt(booking.getCreatedAt())
                 .trip(tripSummary)

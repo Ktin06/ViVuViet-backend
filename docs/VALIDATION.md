@@ -16,9 +16,10 @@ Tài liệu ghi nhận bằng chứng kiểm chứng qua 3 Sprint và danh mục
 
 ## 2. Regression Checklist (Chốt trước Release v1.0)
 
-- [x] **Build & Test:** `./mvnw test -B` chạy sạch **125/125 ca test (27 suites gồm 14/14 ServiceImpl Unit Tests & 7 Integration/Smoke Suites, 0 fail, 0 error)**.
+- [x] **Build & Test:** `./mvnw test -B` chạy sạch **141/141 ca test (27 suites gồm 14/14 ServiceImpl Unit Tests & 7 Integration/Smoke Suites, 0 fail, 0 error)**.
 - [x] **Database Migration:** `docker compose up --build` chạy Flyway `V1..V8` trên PostgreSQL 16 trống thành công, Hibernate `ddl-auto=validate` hợp lệ 100%.
-- [x] **Security & RBAC:** Token hết hạn / bị sửa chữ ký / đã logout trong `blacklist_tokens` đều bị chặn `401`; tài khoản khác role hoặc khác `companyId` bị chặn `403`.
+- [x] **Security & RBAC:** Không đặt khóa JWT mặc định công khai trong `compose.yaml`/`application.properties` (tự sinh khóa 256-bit ngẫu nhiên khi chưa cấu hình `AUTH_JWT_SECRET`); token giả mạo / hết hạn / bị sửa chữ ký / đã logout trong `blacklist_tokens` đều bị chặn `401`; API công khai không lộ `driverWage`; API khách không lộ UUID nội bộ (`cancelledBy`); tài khoản khác role hoặc khác `companyId` bị chặn `403`.
+- [x] **Booking, Dispatch & Reconciliation Guards:** Chặn trùng lịch xe/tài xế ở cả 3 bước (`assign`, `PATCH`, `publish`); chặn xác nhận giữ chỗ sau khi xe xuất bến (`409`); chặn hủy đơn khi chuyến đang chạy/đã hoàn thành hoặc khách tự hủy sau khi đã thu tiền (`409`); bảo toàn `collectedRevenue` từ `ticket_collections` kể cả khi chuyến/vé bị hủy để đối soát hoàn tiền; chuẩn hóa lỗi client `400 / 404 / 405`.
 - [x] **Concurrency (Anti-Double-Booking):** 2 yêu cầu đặt cùng 1 ghế đồng thời chỉ cho phép đúng 1 yêu cầu thành công (`200 OK`), yêu cầu còn lại nhận `409 Conflict`.
 - [x] **Design Patterns:** Kiểm chứng đầy đủ 5/5 mẫu (Singleton, MVC, Repository, Strategy ×2, Observer).
 - [x] **Admin Anti-Lockout:** Không thể tự khóa chính mình hoặc khóa tài khoản `COMPANY_ADMIN` hoạt động cuối cùng; reset mật khẩu thu hồi toàn bộ `auth_sessions` cũ.

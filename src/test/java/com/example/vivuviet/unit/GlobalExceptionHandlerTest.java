@@ -6,9 +6,13 @@ import com.example.vivuviet.exception.ApplicationException;
 import com.example.vivuviet.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,5 +53,31 @@ class GlobalExceptionHandlerTest {
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(res.getBody()).isNotNull();
         assertThat(res.getBody().getMessage()).contains("không có quyền");
+    }
+
+    @Test
+    void handleBadInput_missingServletRequestParam_returns400BadRequest() {
+        ResponseEntity<BaseResponse<Void>> res = handler.handleBadInput(
+                new MissingServletRequestParameterException("departureDate", "LocalDate"));
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(res.getBody()).isNotNull();
+        assertThat(res.getBody().getCode()).isEqualTo(ApplicationCode.INPUT_INVALID.getCode());
+    }
+
+    @Test
+    void handleNotFound_noResourceFound_returns404NotFound() {
+        ResponseEntity<BaseResponse<Void>> res = handler.handleNotFound(
+                new NoResourceFoundException(HttpMethod.GET, "unknown/path", "unknown/path"));
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void handleMethodNotAllowed_returns405MethodNotAllowed() {
+        ResponseEntity<BaseResponse<Void>> res = handler.handleMethodNotAllowed(
+                new HttpRequestMethodNotSupportedException("DELETE"));
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
     }
 }

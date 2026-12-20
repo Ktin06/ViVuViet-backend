@@ -3,6 +3,7 @@ package com.example.vivuviet.unit.service;
 import com.example.vivuviet.dto.response.dashboard.RevenueOverviewResponse;
 import com.example.vivuviet.entity.booking.Booking;
 import com.example.vivuviet.entity.booking.Ticket;
+import com.example.vivuviet.entity.booking.TicketCollection;
 import com.example.vivuviet.entity.company.BusCompany;
 import com.example.vivuviet.entity.route.Area;
 import com.example.vivuviet.entity.route.Route;
@@ -101,5 +102,59 @@ class RevenueServiceImplTest {
 
         assertThat(res.getReport().getTotalRevenue()).isEqualTo(200_000L);
         assertThat(res.getByRoute()).hasSize(1);
+    }
+
+    @Test
+    void getRevenueOverview_retainsCollectedRevenueWhenTripOrTicketIsCancelled() {
+        when(busCompanyRepository.findById(companyId)).thenReturn(Optional.of(company));
+
+        Area o = new Area(); o.setName("HN");
+        Area d = new Area(); d.setName("HP");
+        Route r = new Route();
+        r.setId(UUID.randomUUID());
+        r.setCode("R-01");
+        r.setName("HN-HP");
+        r.setOriginArea(o);
+        r.setDestinationArea(d);
+
+        Trip trip = new Trip();
+        trip.setId(UUID.randomUUID());
+        trip.setTripCode("TR-CAN");
+        trip.setRoute(r);
+        trip.setDepartureAt(OffsetDateTime.of(2026, 12, 5, 8, 0, 0, 0, ZoneOffset.ofHours(7)));
+
+        Booking b = new Booking();
+        b.setId(UUID.randomUUID());
+        b.setTrip(trip);
+
+        Ticket cancelledPaidTicket = new Ticket();
+        cancelledPaidTicket.setId(UUID.randomUUID());
+        cancelledPaidTicket.setBooking(b);
+        cancelledPaidTicket.setFareAmount(220_000L);
+        cancelledPaidTicket.setStatus(TicketStatus.CANCELLED);
+
+        TicketCollection collection = new TicketCollection();
+        collection.setTicketId(cancelledPaidTicket.getId());
+        collection.setTicket(cancelledPaidTicket);
+        collection.setCollectedAmount(220_000L);
+
+        when(tripRepository.findCompanyTrips(any(), any(), any(), any(), any())).thenReturn(List.of(trip));
+        when(ticketRepository.findAllForCompanyTripsInRange(any(), any(), any(), any()))
+                .thenReturn(List.of(cancelledPaidTicket))
+                .thenReturn(List.of());
+        when(ticketCollectionRepository.findAllByTicketIdInWithCollector(List.of(cancelledPaidTicket.getId())))
+                .thenReturn(List.of(collection));
+
+        RevenueOverviewResponse res = revenueService.getRevenueOverview(
+                companyId, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 7), null, null);
+
+        assertThat(res.getReport().getAnalytics().getCollectedRevenue()).isEqualTo(220_000L);
+        assertThat(res.getReport().getAnalytics().getCollectedTickets()).isEqualTo(1L);
+        assertThat(res.getReconciliation().getTotals().getExpectedRevenue()).isEqualTo(0L);
+        assertThat(res.getReconciliation().getTotals().getCollectedRevenue()).isEqualTo(220_000L);
+        assertThat(res.getReconciliation().getTotals().getDifference()).isEqualTo(220_000L);
+        assertThat(res.getReconciliation().getMismatchedTrips()).isEqualTo(1L);
+        assertThat(res.getByRoute()).hasSize(1);
+        assertThat(res.getByRoute().get(0).getCollectedRevenue()).isEqualTo(220_000L);
     }
 }

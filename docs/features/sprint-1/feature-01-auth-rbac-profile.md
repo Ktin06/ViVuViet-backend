@@ -13,7 +13,7 @@
 - **Entities:** `UserAccount` (`users`), `AuthSession` (`auth_sessions`), `BlacklistToken` (`blacklist_tokens`), `BusCompany` (`bus_companies`), `CompanyMember` (`company_members`), `CompanyMemberRole` (`company_member_roles`).
 - **Repositories:** `UserRepository`, `AuthSessionRepository`, `BlacklistTokenRepository`, `BusCompanyRepository`, `CompanyMemberRepository`, `CompanyMemberRoleRepository`.
 - **Security:**
-  - `JwtService`: sinh/verify Access Token (HS256, hạn mặc định 1 giờ) và Refresh Token (random 256-bit / JWT, hạn 7–30 ngày).
+  - `JwtService`: sinh/verify Access Token (HS256, hạn mặc định 1 giờ) và Refresh Token (random 384-bit URL-safe, hạn mặc định 14 ngày). Không đặt cứng khóa mặc định công khai trong repo: nếu `AUTH_JWT_SECRET` chưa cấu hình hoặc trùng chuỗi mẫu công khai, `JwtService` tự sinh khóa ngẫu nhiên 256-bit bằng `SecureRandom` trong bộ nhớ.
   - `JwtAuthenticationFilter`: đọc header `Authorization: Bearer <token>`, kiểm tra không nằm trong `blacklist_tokens`, nạp `UserAccount` + danh sách `GrantedAuthority` (`COMPANY_ADMIN:<companyId>`, `DRIVER:<companyId>`).
   - `CompanyAuthorization`: helper bean dùng với `@PreAuthorize("@companyAuth.isAdmin(authentication, #companyId)")` và kiểm tra tài xế `isDriver(...)`.
   - `SecurityConfig`: cấu hình stateless session, whitelist `/auth/**`, `/areas`, `GET /trips/**`, `/swagger-ui/**`, `/v3/api-docs/**`.

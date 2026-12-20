@@ -20,7 +20,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 | **Sprint 2** | **F5 (`2.3`)** Tổng quan, Doanh thu & Demo S2 | Dashboard Overview (1 API), Doanh thu & Đối soát thực thu (1 API), Test toàn trình + Concurrency Test + Docker Deploy | — | **Strategy** |
 | **Sprint 3** | **F6 (`3.1`)** Dashboard mở rộng & Quản lý Tài khoản Admin | Mở rộng khối `accountStats` (7 khối Dashboard), CRUD/Khóa/Mở khóa/Reset MK Admin nhà xe (Anti-Lockout + thu hồi `auth_sessions`) | `V1`, `V2`, `V5`, `V6` | **MVC**, **Repository** |
 | **Sprint 3** | **F7 (`3.2`)** Xử lý & Đóng Sự cố Chuyến xe | Mở rộng `trip_incidents`, nhúng `activeIncident`/`incidents[]` vào Trip API, nhận xử lý (`OPEN → IN_PROGRESS`) & đóng sự cố (`RESOLVED`) | `V8` | **MVC**, **Repository** |
-| **Sprint 3** | **3.3** Tích hợp 3 FE, Kiểm thử Hồi quy & Release | 27 Test Suites / 125 ca `@Test` (14/14 `ServiceImpl` + 7 Integration), GitHub Actions CI, Docker & Render Deploy | `V1` → `V8` | — |
+| **Sprint 3** | **3.3** Tích hợp 3 FE, Kiểm thử Hồi quy & Release | 27 Test Suites / 141 ca `@Test` (14/14 `ServiceImpl` + 7 Integration), GitHub Actions CI, Docker & Render Deploy | `V1` → `V8` | — |
 
 ---
 
@@ -103,13 +103,14 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - **Cập nhật chuyến (`PATCH .../trips/{id}`):**
      - Chỉ cho sửa khi `status = DRAFT` và `salesStatus = CLOSED`.
      - Nếu đổi `departureAt` mà không gửi `expectedArrivalAt` / `bookingCutoffAt` → tự động dịch chuyển 2 mốc đó theo đúng độ lệch thời gian (`Duration shift`).
+     - Nếu chuyến nháp đã phân công xe/tài xế, khung giờ mới không được chồng lấn chuyến `SCHEDULED / IN_PROGRESS` khác của xe/tài xế đó (`409 Conflict`).
    - **Mở bán chuyến (`POST .../trips/{id}/publish`):**
-     - Idempotent: nếu đã `SCHEDULED + OPEN` thì trả về luôn.
+     - Idempotent: nếu đã `SCHEDULED + OPEN` thì hết hạn các giữ chỗ quá hạn và trả về trạng thái kèm `availableSeats` / `seatSummary` thực tế hiện tại.
      - Chỉ mở bán được từ `DRAFT + CLOSED`.
-     - Điều kiện bắt buộc: `bookingCutoffAt > now`, `fareAmount > 0`, chuyến đã được phân xe (`ACTIVE`) có sơ đồ ghế khớp `passengerCapacity` và đã phân tài xế (`PRIMARY`).
+     - Điều kiện bắt buộc: `bookingCutoffAt > now`, `fareAmount > 0`, chuyến đã được phân xe (`ACTIVE`) có sơ đồ ghế khớp `passengerCapacity`, đã phân tài xế (`PRIMARY` đang `ACTIVE`), và khung giờ không chồng lấn chuyến `SCHEDULED / IN_PROGRESS` khác của cùng xe hoặc tài xế (`409 Conflict`).
      - Tự động snapshot lại `trip_seats` từ `seat_layout_seats`, chuyển sang `SCHEDULED + OPEN`, bắn sự kiện `PUBLISHED`.
    - **Hủy chuyến (`POST .../trips/{id}/cancel`):**
-     - Bắt buộc có `reason` (không rỗng, tối đa 500 ký tự), tùy chọn `description` (tối đa 2000 ký tự).
+     - Bắt buộc gửi body hợp lệ có `reason` (không rỗng, tối đa 500 ký tự; thiếu/rỗng trả `400 Bad Request`), tùy chọn `description` (tối đa 2000 ký tự).
      - Chỉ hủy được khi `status IN (DRAFT, SCHEDULED)` và `actual_departure_at IS NULL`.
      - Khóa `Trip` và toàn bộ `Booking` thuộc chuyến → đơn `HOLDING` quá hạn chuyển `EXPIRED`, đơn `HOLDING`/`CONFIRMED` còn hạn chuyển `CANCELLED` (đồng bộ sang toàn bộ `tickets` con).
      - Chuyển `status = CANCELLED`, `salesStatus = CLOSED`, lưu `cancelled_at`, bắn sự kiện `CANCELLED`.
@@ -118,7 +119,8 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - **Tối ưu API danh sách (`GET .../trips` — 1 API):**
      - Trả sẵn `assignment` (xe + tài xế `PRIMARY` + `assignmentStatus`) và `seatSummary` (`totalSeats`, `confirmedSeats`, `heldSeats`, `bookedSeats`, `availableSeats`, `occupancyRate`) bằng query tổng hợp — xóa bỏ hoàn toàn lỗi ~70 HTTP requests của FE Admin.
 4. **Tìm kiếm công khai (`GET /trips`, `GET /trips/{id}?includeSeats=true`):**
-   - Chỉ trả chuyến thỏa mãn: `status = SCHEDULED`, `sales_status = OPEN`, `bus_companies.status = ACTIVE`, `departureAt` nằm trong ngày `departure_date` (theo múi giờ hãng `Asia/Ho_Chi_Minh`) và `bookingCutoffAt > now`.
+   - `GET /trips` bắt buộc đủ điểm đi, điểm đến và ngày khởi hành (hỗ trợ cả `originAreaId/destinationAreaId/departureDate` lẫn `origin_area_id/destination_area_id/departure_date`; thiếu trả `400 Bad Request`).
+   - Chỉ trả chuyến thỏa mãn: `status = SCHEDULED`, `sales_status = OPEN`, `bus_companies.status = ACTIVE`, `departureAt` nằm trong ngày `departure_date` (theo múi giờ hãng `Asia/Ho_Chi_Minh`) và `bookingCutoffAt > now`; **không trả trường nội bộ `driverWage`**.
    - Trước khi trả danh sách ghế (`includeSeats=true`), tự động hết hạn các hold quá 5 phút (`expireHolds`), tính `available` dựa trên vé có `status IN (HOLDING, CONFIRMED)`, và trả hằng số `deck = 1`, `seatClass = "STANDARD"` cho FE `ViVuViet-frontend-user`.
 
 ---
@@ -141,7 +143,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 1. **Tạo đơn giữ chỗ (`POST /me/bookings`):**
    - Yêu cầu đăng nhập (`customer_user_id` lấy từ JWT).
    - Số hành khách mỗi đơn: **tối thiểu 1, tối đa 8 người**; không được chọn trùng `seatId` trong cùng 1 đơn.
-   - Bắt buộc `contactName`, `contactPhone`; mỗi hành khách bắt buộc `passengerName`, `pickupAddress`, `dropoffAddress`, `seatId`.
+   - Bắt buộc `contactName`, `contactPhone` (chuẩn hóa đạt 9–15 chữ số; sai định dạng trả `400 Bad Request`); mỗi hành khách bắt buộc `passengerName`, `pickupAddress`, `dropoffAddress`, `seatId` (`passengerPhone` nếu nhập phải đạt 9–15 chữ số).
    - **Transaction & Chống bán trùng ghế (2 lớp bảo vệ):**
      1. Khóa dòng `Trip` bằng `PESSIMISTIC_WRITE`, kiểm tra chuyến đang `SCHEDULED + OPEN`, hãng `ACTIVE`, `bookingCutoffAt > now` và `departureAt > now`.
      2. Chạy `expireHolds(tripId, now)` để giải phóng các đơn `HOLDING` đã quá hạn.
@@ -150,13 +152,16 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
      5. Partial Unique Index `uk_tickets_active_seat` ở PostgreSQL đảm bảo 100% không bao giờ xảy ra double-booking ngay cả khi nhiều node chạy song song.
 2. **Xác nhận giữ chỗ (`POST /me/bookings/{id}/confirm`):**
    - Khóa `Booking` (chỉ chủ sở hữu mới xác nhận được).
-   - Nếu `status = HOLDING` và `hold_expires_at <= now` → cập nhật `Booking` & `Tickets` sang `EXPIRED` (lưu xuống DB với `noRollbackFor`) rồi trả `409 Conflict`.
    - Idempotent: nếu đã `CONFIRMED` → trả kết quả cũ.
-   - Nếu đang `HOLDING` còn hạn → chuyển `Booking` và toàn bộ `Tickets` sang `CONFIRMED`, ghi `confirmed_at = now`.
+   - Chặn `409 Conflict` nếu chuyến xe đã xuất bến hoặc không còn ở trạng thái `SCHEDULED + OPEN`.
+   - Nếu `status = HOLDING` và `hold_expires_at <= now` → cập nhật `Booking` & `Tickets` sang `EXPIRED` (lưu xuống DB với `noRollbackFor`) rồi trả `409 Conflict`.
+   - Nếu đang `HOLDING` còn hạn trên chuyến `SCHEDULED + OPEN` → chuyển `Booking` và toàn bộ `Tickets` sang `CONFIRMED`, ghi `confirmed_at = now`.
 3. **Hủy đơn đặt vé (Khách hàng & Admin):**
-   - Khách chỉ hủy được đơn của chính mình; Admin chỉ hủy được đơn thuộc hãng mình và **bắt buộc nhập `reason`** (tối đa 500 ký tự).
+   - Khách chỉ hủy được đơn của chính mình; Admin chỉ hủy được đơn thuộc hãng mình và **bắt buộc nhập `reason`** (lý do hủy của cả Khách lẫn Admin tối đa 500 ký tự, vượt trả `400 Bad Request`).
    - Không hủy được đơn đã `EXPIRED` (`409`); idempotent nếu đã `CANCELLED`.
-   - Chuyển `Booking` và toàn bộ `Tickets` sang `CANCELLED`, ghi `cancelled_at = now`, `cancelled_by`, `cancellation_reason` → ghế tự động mở lại ngay lập tức.
+   - Chặn hủy đơn (`409 Conflict`) khi chuyến xe đã xuất bến/hoàn thành (`IN_PROGRESS`, `COMPLETED`, `actual_departure_at != null`) hoặc hành khách đã lên xe (`PICKED_UP`, `DROPPED_OFF`).
+   - Chặn Khách tự hủy (`409 Conflict`) khi đơn đã được thu tiền mặt (`ticket_collections`); Admin vẫn được phép hủy trước giờ xuất bến để xử lý hoàn tiền.
+   - Chuyển `Booking` và toàn bộ `Tickets` sang `CANCELLED`, ghi `cancelled_at = now`, `cancelled_by`, `cancellation_reason` → ghế tự động mở lại ngay lập tức (API phía Khách hàng không lộ UUID nội bộ `cancelledBy` / `collectedBy`).
 4. **Quản lý Đơn đặt toàn hãng (`GET /bus-companies/{id}/bookings` — Tối ưu 1 API):**
    - Áp dụng bộ lọc đa điều kiện (`viewStatus`, `routeId`, `tripId`, `customerId`, `fromDate`/`toDate` theo `createdAt`, `departureFrom`/`departureTo` theo `departureAt`, `q`) kèm phân trang; `statusCounts` tự động tính theo cùng tập lọc nền (trừ `viewStatus`).
    - Trả gộp 1 lần gồm `{ page, statusCounts (đếm 7 tab), statistics (thống kê đơn/vé/giá trị trong ngày theo timezone hãng) }`.
@@ -245,8 +250,8 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - `openIncidents`: chỉ lấy sự cố `status IN (OPEN, IN_PROGRESS)`, tính `ageMinutes = now - openedAt`.
 2. **Báo cáo & Đối soát Doanh thu (`GET .../reports/revenue/overview` — 1 API):**
    - **Giá trị vé (`report`):** Tổng hợp `SUM(tickets.fare_amount)` theo trạng thái vé (mặc định `CONFIRMED`) và ngày khởi hành của chuyến; trả `periods[]` theo từng ngày.
-   - **Thực thu (`analytics` & `byRoute`):** Tổng hợp từ bảng **`ticket_collections`** (`SUM(collected_amount)`), tính `collectionRate = collectedTickets / bookedTickets`.
-   - **Đối soát chuyến (`reconciliation`):** Với từng chuyến, tính `expectedRevenue` (tổng giá vé `CONFIRMED`), `collectedRevenue` (tổng tiền tài xế đã xác nhận thu trong `ticket_collections`), `driverWage` (từ `trips.driver_wage`), `difference = collectedRevenue - expectedRevenue`, và đếm `mismatchedTrips` (số chuyến có `difference != 0`).
+   - **Thực thu (`analytics` & `byRoute`):** Tổng hợp từ toàn bộ bản ghi **`ticket_collections`** của các chuyến trong kỳ (`SUM(collected_amount)`, bao gồm cả vé thuộc đơn/chuyến bị `CANCELLED` sau khi thu tiền để không làm thất thoát đối soát hoàn trả), tính `collectionRate` trên tập vé `CONFIRMED`.
+   - **Đối soát chuyến (`reconciliation`):** Với từng chuyến, tính `expectedRevenue` (tổng giá vé `CONFIRMED`), `collectedRevenue` (tổng tiền tài xế đã xác nhận thu trong `ticket_collections` trên mọi vé của chuyến), `driverWage` (từ `trips.driver_wage`), `difference = collectedRevenue - expectedRevenue`, và đếm `mismatchedTrips` (số chuyến có `difference != 0`).
 3. **Kiểm thử bắt buộc trước khi bàn giao Sprint 2:**
    - Auth & Multi-Tenant isolation (Admin hãng A không đọc/sửa được chuyến, xe, tài xế, đơn của hãng B → `403`/`404`).
    - Concurrency Test: 2 luồng đồng thời đặt cùng 1 `trip_seat_id` → đúng 1 luồng thành công (`200`), 1 luồng nhận `409 Conflict`.
@@ -300,9 +305,9 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 ### Integration (`3.3`): Kiểm thử Toàn trình, Audit & Phát hành (`Final Increment`)
 
 #### Yêu cầu kiểm chứng & vận hành bắt buộc
-1. **Độ phủ Kiểm thử Tự động (27 Test Suites / 125 ca `@Test`):**
-   - 20 Unit Test Suites (`118` ca): 6 suite core/pattern + phủ **14/14 `ServiceImpl`**.
-   - 7 Integration & Smoke Suites (`7` ca): Sprint 1, Sprint 2 (kèm 2-thread Concurrency), Sprint 3, RBAC 401/403 Negative, Trip/Booking Edge, Driver & Incident Lifecycle, Spring Context Smoke.
+1. **Độ phủ Kiểm thử Tự động (27 Test Suites / 141 ca `@Test`):**
+   - 20 Unit Test Suites (`133` ca): 6 suite core/pattern + phủ **14/14 `ServiceImpl`**.
+   - 7 Integration & Smoke Suites (`8` ca): Sprint 1, Sprint 2 (kèm 2-thread Concurrency), Sprint 3, RBAC 401/403 Negative, Trip/Booking Edge + 14 QA Regression Cases, Driver & Incident Lifecycle, Spring Context Smoke.
    - Tài liệu chi tiết: [tests/cases/functional-and-e2e.md](tests/cases/functional-and-e2e.md), [tests/report/execution-report.md](tests/report/execution-report.md), [tests/report/bug-report.md](tests/report/bug-report.md), [docs/VALIDATION.md](docs/VALIDATION.md).
 2. **Triển khai & CI/CD:**
    - GitHub Actions CI (`.github/workflows/backend.yml`) chạy `./mvnw test -B` tự động trên mỗi push/PR vào `main`.

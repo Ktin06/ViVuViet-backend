@@ -44,7 +44,7 @@
 ### 3.1. Tạo đơn giữ chỗ (`POST /me/bookings`)
 1. Bắt buộc đăng nhập (`customer_user_id` lấy từ JWT).
 2. Số hành khách: **1 ≤ `passengers.size()` ≤ 8**; không chọn trùng `seatId` trong cùng 1 đơn.
-3. Mỗi hành khách bắt buộc `passengerName`, `pickupAddress`, `dropoffAddress`, `seatId`; thông tin liên hệ bắt buộc `contactName`, `contactPhone`.
+3. Mỗi hành khách bắt buộc `passengerName`, `pickupAddress`, `dropoffAddress`, `seatId` (`passengerPhone` nếu có phải đạt 9–15 chữ số); thông tin liên hệ bắt buộc `contactName`, `contactPhone` (chuẩn hóa đạt 9–15 chữ số; sai định dạng trả `400 Bad Request`).
 4. **Luồng Transaction chống bán trùng ghế (2 lớp bảo vệ):**
    - **Lớp 1 (Application Lock):** Khóa `Trip` bằng `PESSIMISTIC_WRITE`, xác minh chuyến đang `SCHEDULED + OPEN`, hãng `ACTIVE`, `bookingCutoffAt > now`, `departureAt > now`.
    - Chạy `expireHolds(tripId, now)`: chuyển toàn bộ đơn `HOLDING` có `hold_expires_at <= now` (cùng vé con) sang `EXPIRED`.
@@ -57,14 +57,17 @@
 ### 3.2. Xác nhận giữ chỗ (`POST /me/bookings/{id}/confirm`)
 - Chỉ chủ sở hữu (`customer_user_id == currentUser.id`) mới được xác nhận.
 - Khóa dòng `Booking` (`PESSIMISTIC_WRITE`).
-- Nếu `status == HOLDING` và `hold_expires_at <= now` → chuyển `Booking` và `Tickets` sang `EXPIRED` (commit với `noRollbackFor = ResponseStatusException.class`) và trả `409 Conflict`.
 - Idempotent: nếu đã `CONFIRMED` → trả về `BookingResponse` hiện tại.
-- Nếu đang `HOLDING` còn hạn → chuyển `Booking` và toàn bộ `Tickets` sang `CONFIRMED`, ghi `confirmed_at = now`.
+- Chặn `409 Conflict` nếu chuyến xe đã xuất bến hoặc không còn ở trạng thái `SCHEDULED + OPEN`.
+- Nếu `status == HOLDING` và `hold_expires_at <= now` → chuyển `Booking` và `Tickets` sang `EXPIRED` (commit với `noRollbackFor = ApplicationException.class`) và trả `409 Conflict`.
+- Nếu đang `HOLDING` còn hạn trên chuyến `SCHEDULED + OPEN` → chuyển `Booking` và toàn bộ `Tickets` sang `CONFIRMED`, ghi `confirmed_at = now`.
 
 ### 3.3. Hủy đơn đặt vé (Khách & Admin)
 - Không hủy được đơn đã `EXPIRED` (`409`); idempotent nếu đã `CANCELLED`.
-- Admin hủy đơn bắt buộc truyền `reason` (không rỗng, ≤ 500 ký tự); lưu `cancelled_by = currentUser`, `cancelled_at = now`, `cancellation_reason`.
-- Chuyển đồng loạt `Booking` và `Tickets` sang `CANCELLED` → Partial Unique Index tự động giải phóng ghế cho khách khác đặt ngay.
+- Lý do hủy (`reason`) của cả Khách lẫn Admin tối đa 500 ký tự (`400 Bad Request` nếu vượt); Admin hủy đơn bắt buộc truyền `reason` không rỗng.
+- Chặn hủy đơn (`409 Conflict`) khi chuyến xe đã xuất bến/hoàn thành (`IN_PROGRESS`, `COMPLETED`, `actual_departure_at != null`) hoặc hành khách đã lên xe (`PICKED_UP`, `DROPPED_OFF`).
+- Chặn Khách tự hủy (`409 Conflict`) khi đơn đã thu tiền mặt (`ticket_collections`); Admin vẫn được phép hủy trước giờ xuất bến để xử lý hoàn tiền.
+- Chuyển đồng loạt `Booking` và `Tickets` sang `CANCELLED` → Partial Unique Index tự động giải phóng ghế cho khách khác đặt ngay. API phía Khách hàng không lộ UUID nội bộ (`cancelledBy`, `collectedBy`).
 
 ### 3.4. Quy tắc tính 7 tab `BookingViewStatus` (Strategy Pattern)
 - `HOLDING`: `booking.status = HOLDING` và `hold_expires_at > now`.

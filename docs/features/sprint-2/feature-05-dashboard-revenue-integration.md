@@ -52,7 +52,7 @@
 4. **Tính `occupancyRate` trên `topRoutes`:** `totalSeats == 0 ? null : round(confirmedTickets * 100.0 / totalSeats)`.
 5. **Tách bạch "Giá trị vé" và "Thực thu":**
    - `expectedRevenue` = `SUM(tickets.fare_amount)` của vé `CONFIRMED`.
-   - `collectedRevenue` = `SUM(ticket_collections.collected_amount)` thực tế tài xế đã bấm thu tiền.
+   - `collectedRevenue` = `SUM(ticket_collections.collected_amount)` thực tế tài xế đã bấm thu tiền trên toàn bộ vé thuộc chuyến trong kỳ (bao gồm cả vé/chuyến chuyển sang `CANCELLED` sau khi đã thu tiền để đối soát hoàn trả).
    - `difference = collectedRevenue - expectedRevenue`; chuyến có `difference != 0` được tính vào `mismatchedTrips` để kế toán đối soát.
 6. **Chống rò rỉ dữ liệu Multi-Tenant:** Mọi query tổng hợp bắt buộc lọc `routes.company_id = :companyId` và xác thực quyền `COMPANY_ADMIN:<companyId>`.
 

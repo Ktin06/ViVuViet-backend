@@ -93,8 +93,8 @@ Cả 2 repo Frontend (`ViVuViet-frontend-user` và `ViVuViet-frontend-admin`) đ
 
 1. **`GET /areas`** *(Query tùy chọn: `keyword`, `parentId`, `type` — cache toàn app)*
    - **Response (`AreaResponse[]`):** `id`, `parentId`, `code`, `name`, `type`
-2. **`GET /trips`** *(Query: `origin_area_id`, `destination_area_id`, `departure_date` dạng `yyyy-MM-dd`)*
-   - **Response (`PublicTripResponse[]`):**
+2. **`GET /trips`** *(Query bắt buộc: `originAreaId`, `destinationAreaId`, `departureDate` dạng `yyyy-MM-dd`; tương thích ngược cả `origin_area_id`, `destination_area_id`, `departure_date` — thiếu trả `400`)*
+   - **Response (`PublicTripResponse[]` — không trả trường nội bộ `driverWage`):**
      - `id`, `companyId`, `companyName`, `routeId`, `routeCode`, `routeName`
      - `originAreaId`, `originAreaName`, `destinationAreaId`, `destinationAreaName`
      - `tripCode`, `departureAt`, `expectedArrivalAt`, `actualDepartureAt`, `actualArrivalAt`, `bookingCutoffAt`
@@ -120,7 +120,7 @@ Cả 2 repo Frontend (`ViVuViet-frontend-user` và `ViVuViet-frontend-admin`) đ
      - `passengers[]`: `{ passengerName, passengerPhone?, pickupAddress, dropoffAddress, seatId }`
    - **Response (`BookingResponse`):**
      - `id`, `tripId`, `bookingCode`, `contactName`, `contactPhone`, `contactEmail`, `status`, `holdExpiresAt`
-     - `quotedTotalAmount` *(tính từ `SUM(tickets.fare_amount)`)*, `currency`, `confirmedAt`, `cancelledAt`, `createdAt`, `updatedAt`
+     - `quotedTotalAmount` *(tính từ `SUM(tickets.fare_amount)`)*, `currency`, `confirmedAt`, `cancelledAt`, `cancellationReason`, `createdAt`, `updatedAt` *(không lộ UUID nội bộ `cancelledBy` / `collectedBy` trên API phía Khách hàng)*
      - `trip`: `{ id, tripCode, status, departureAt, expectedArrivalAt, companyId, companyName, companyHotline, timezone, routeId, routeCode, routeName, originAreaId, originAreaName, destinationAreaId, destinationAreaName }`
      - `tickets[]`: `{ id, ticketCode, passengerName, passengerPhone, pickupAddress, dropoffAddress, seatId, seatCode, seatClass, fareAmount, status, passengerTripStatus, createdAt }`
 

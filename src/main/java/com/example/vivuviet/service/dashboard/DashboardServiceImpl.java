@@ -100,9 +100,9 @@ public class DashboardServiceImpl implements DashboardService {
         long prevConfirmedValue = prevConfirmedTickets.stream().mapToLong(Ticket::getFareAmount).sum();
 
         long actualCollected = 0L;
-        if (!confirmedTickets.isEmpty()) {
+        if (!tickets.isEmpty()) {
             actualCollected = ticketCollectionRepository.findAllByTicketIdInWithCollector(
-                            confirmedTickets.stream().map(Ticket::getId).toList())
+                            tickets.stream().map(Ticket::getId).toList())
                     .stream()
                     .mapToLong(TicketCollection::getCollectedAmount)
                     .sum();

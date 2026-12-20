@@ -8,13 +8,23 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
@@ -51,12 +61,40 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             ConstraintViolationException.class,
             MissingServletRequestParameterException.class,
+            MissingPathVariableException.class,
+            ServletRequestBindingException.class,
             MethodArgumentTypeMismatchException.class,
-            HttpMessageNotReadableException.class
+            HttpMessageNotReadableException.class,
+            HandlerMethodValidationException.class,
+            BindException.class
     })
     public ResponseEntity<BaseResponse<Void>> handleBadInput(Exception ex) {
         return ResponseEntity.badRequest()
                 .body(BaseResponse.error(ApplicationCode.INPUT_INVALID, "Dữ liệu yêu cầu không hợp lệ"));
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<BaseResponse<Void>> handleNotFound(Exception ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Không tìm thấy đường dẫn API yêu cầu"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<BaseResponse<Void>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Phương thức HTTP không được hỗ trợ"));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<BaseResponse<Void>> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(BaseResponse.error(ApplicationCode.INPUT_INVALID, "Định dạng Content-Type không được hỗ trợ"));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<BaseResponse<Void>> handleNotAcceptable(HttpMediaTypeNotAcceptableException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE)
+                .body(BaseResponse.error(ApplicationCode.INPUT_INVALID, "Định dạng phản hồi không được hỗ trợ"));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -84,6 +122,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<BaseResponse<Void>> handleUnhandled(Exception ex) {
+        if (ex instanceof ErrorResponse err && err.getStatusCode().is4xxClientError()) {
+            ApplicationCode code = err.getStatusCode().value() == 400
+                    ? ApplicationCode.INPUT_INVALID
+                    : ApplicationCode.UNKNOWN_ERROR;
+            return ResponseEntity.status(err.getStatusCode())
+                    .body(BaseResponse.error(code, "Yêu cầu không hợp lệ"));
+        }
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Đã xảy ra lỗi hệ thống"));
     }

@@ -81,4 +81,33 @@ class JwtServiceTest {
         assertThat(t1).isNotBlank().hasSizeGreaterThanOrEqualTo(60);
         assertThat(t2).isNotBlank().isNotEqualTo(t1);
     }
+
+    @Test
+    void constructor_blankOrPublicPlaceholderSecret_usesEphemeralKeyRejectingForgedTokens() throws Exception {
+        String placeholder = "change-this-to-a-strong-secret-at-least-32-characters";
+        JwtService serverWithBlank = new JwtService("", 3600, 14, objectMapper);
+        JwtService serverWithPlaceholder = new JwtService(placeholder, 3600, 14, objectMapper);
+
+        UUID userId = UUID.randomUUID();
+        String legitimateToken = serverWithBlank.generateAccessToken(userId, List.of("COMPANY_ADMIN"));
+        assertThat(serverWithBlank.parseAndVerify(legitimateToken)).isPresent();
+
+        // Offline attacker signing HS256 directly with the public placeholder string must be rejected
+        String forgedToken = forgeHs256Jwt(userId, placeholder);
+        assertThat(serverWithBlank.parseAndVerify(forgedToken)).isEmpty();
+        assertThat(serverWithPlaceholder.parseAndVerify(forgedToken)).isEmpty();
+    }
+
+    private static String forgeHs256Jwt(UUID userId, String rawSecret) throws Exception {
+        var enc = java.util.Base64.getUrlEncoder().withoutPadding();
+        String header = enc.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        long exp = java.time.Instant.now().getEpochSecond() + 3600;
+        String payload = enc.encodeToString(
+                ("{\"sub\":\"" + userId + "\",\"exp\":" + exp + "}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String input = header + "." + payload;
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(rawSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        String sig = enc.encodeToString(mac.doFinal(input.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return input + "." + sig;
+    }
 }

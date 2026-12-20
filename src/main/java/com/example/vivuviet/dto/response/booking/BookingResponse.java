@@ -3,6 +3,7 @@ package com.example.vivuviet.dto.response.booking;
 import com.example.vivuviet.dto.response.trip.TripResponse;
 import com.example.vivuviet.util.Enums.BookingStatus;
 import com.example.vivuviet.util.Enums.BookingViewStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -34,6 +35,7 @@ public class BookingResponse {
     private OffsetDateTime holdExpiresAt;
     private OffsetDateTime confirmedAt;
     private OffsetDateTime cancelledAt;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private UUID cancelledBy;
     private String cancellationReason;
     private OffsetDateTime createdAt;

@@ -61,19 +61,21 @@
 2. **Sửa chuyến (`PATCH .../trips/{tripId}`):**
    - Chỉ cho sửa chuyến đang `DRAFT + CLOSED`.
    - Nếu đổi `departureAt` mà không gửi `expectedArrivalAt`/`bookingCutoffAt` → tự tịnh tiến theo độ lệch `Duration.between(oldDeparture, newDeparture)`.
+   - Nếu chuyến nháp đã phân công xe/tài xế, khung giờ sau khi sửa không được chồng lấn với chuyến `SCHEDULED / IN_PROGRESS` khác của xe/tài xế đó (`409 Conflict`).
 3. **Mở bán chuyến (`POST .../trips/{tripId}/publish`):**
-   - Idempotent: đã `SCHEDULED + OPEN` thì trả về ngay.
-   - Chỉ mở bán từ `DRAFT + CLOSED`; bắt buộc `bookingCutoffAt > now`, `fareAmount > 0`, đã có `trip_vehicle_assignments (ACTIVE)` với xe `ACTIVE` đã cấu hình sơ đồ ghế khớp `passengerCapacity`, và đã có `trip_driver_assignments (PRIMARY)`.
+   - Idempotent: đã `SCHEDULED + OPEN` thì hết hạn giữ chỗ quá hạn và trả về trạng thái kèm `availableSeats` / `seatSummary` thực tế hiện tại.
+   - Chỉ mở bán từ `DRAFT + CLOSED`; bắt buộc `bookingCutoffAt > now`, `fareAmount > 0`, đã có `trip_vehicle_assignments (ACTIVE)` với xe `ACTIVE` đã cấu hình sơ đồ ghế khớp `passengerCapacity`, đã có `trip_driver_assignments (PRIMARY)` đang `ACTIVE`, và không chồng lấn lịch chạy với chuyến `SCHEDULED / IN_PROGRESS` khác của cùng xe hoặc tài xế (`409 Conflict`).
    - Snapshot ghế từ `seat_layout_seats` sang `trip_seats`, chuyển `SCHEDULED + OPEN`, bắn event `PUBLISHED`.
 4. **Hủy chuyến (`POST .../trips/{tripId}/cancel`):**
+   - Bắt buộc gửi body hợp lệ có `reason` không rỗng (≤ 500 ký tự; thiếu/rỗng trả `400 Bad Request`), tùy chọn `description` (≤ 2000 ký tự).
    - Idempotent nếu đã `CANCELLED`; chỉ hủy được khi `status IN (DRAFT, SCHEDULED)` và `actual_departure_at IS NULL`.
-   - Bắt buộc `reason` (≤ 500 ký tự), tùy chọn `description` (≤ 2000 ký tự).
    - Khóa `Trip` và toàn bộ `Booking` liên quan: đơn `HOLDING` quá hạn chuyển `EXPIRED`, đơn `HOLDING`/`CONFIRMED` còn hạn chuyển `CANCELLED` (đồng bộ xuống toàn bộ `tickets`).
    - Set `status = CANCELLED`, `salesStatus = CLOSED`, `cancelled_at = now`, bắn event `CANCELLED`.
 5. **Xóa chuyến (`DELETE .../trips/{tripId}`):**
    - Chỉ cho xóa chuyến `DRAFT + CLOSED` chưa có `bookings`, `tickets`, hay `trip_incidents`.
 
 ### 3.3. Tìm kiếm công khai (Khách hàng)
+- `GET /trips` bắt buộc đủ điểm đi, điểm đến và ngày khởi hành (thiếu trả `400 Bad Request`), và **không trả trường nội bộ `driverWage`** trên cả `GET /trips` lẫn `GET /trips/{tripId}`.
 - Chỉ trả chuyến thỏa mãn đồng thời: `status = SCHEDULED`, `sales_status = OPEN`, `bus_companies.status = ACTIVE`, `booking_cutoff_at > now`, và `departure_at` thuộc ngày `departure_date` (quy đổi theo `bus_companies.timezone`).
 - Khi trả `seats[]`, chạy `expireHolds(tripId, now)` trước để giải phóng ghế hết hạn giữ 5 phút, và trả kèm `deck = 1`, `seatClass = "STANDARD"` cho `toSeatRows()` của `ViVuViet-frontend-user`.
 

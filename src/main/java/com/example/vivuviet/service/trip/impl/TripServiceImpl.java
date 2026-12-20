@@ -400,6 +400,20 @@ public class TripServiceImpl implements TripService {
         if (request.getDriverWage() != null) trip.setDriverWage(request.getDriverWage());
 
         validateSchedule(trip.getDepartureAt(), trip.getExpectedArrivalAt(), trip.getBookingCutoffAt());
+
+        TripVehicleAssignment activeVehicle = vehicleAssignmentRepository.findActiveByTripId(tripId).orElse(null);
+        if (activeVehicle != null && vehicleAssignmentRepository.hasVehicleTimeConflict(
+                activeVehicle.getVehicle().getId(), VehicleAssignmentStatus.ACTIVE,
+                tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
+            throw ApplicationException.conflict("Xe đang bị trùng lịch chạy với một chuyến khác");
+        }
+        TripDriverAssignment activeDriver = driverAssignmentRepository
+                .findActiveByTripIdAndDutyRole(tripId, DriverDutyRole.PRIMARY).orElse(null);
+        if (activeDriver != null && driverAssignmentRepository.hasDriverTimeConflict(
+                activeDriver.getDriverProfile().getId(), tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
+            throw ApplicationException.conflict("Tài xế đang bị trùng lịch chạy với một chuyến khác");
+        }
+
         return toBaseTripResponse(tripRepository.saveAndFlush(trip));
     }
 
@@ -495,17 +509,7 @@ public class TripServiceImpl implements TripService {
         Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, companyId)
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy chuyến xe"));
         if (trip.getStatus() == TripStatus.SCHEDULED && trip.getSalesStatus() == TripSalesStatus.OPEN) {
-            int totalSeats = (int) tripSeatRepository.countByTripId(trip.getId());
-        TripResponse response = toBaseTripResponse(trip);
-        response.setTotalSeats(totalSeats);
-        response.setAvailableSeats(totalSeats);
-        response.setSeatSummary(TripResponse.SeatSummary.builder()
-                .totalSeats(totalSeats)
-                .availableSeats(totalSeats)
-                .heldSeats(0)
-                .bookedSeats(0)
-                .build());
-        return response;
+            return buildTripResponseWithLiveSeats(trip);
         }
         if (trip.getStatus() != TripStatus.DRAFT || trip.getSalesStatus() != TripSalesStatus.CLOSED) {
             throw ApplicationException.conflict("Chỉ được mở bán chuyến đang ở trạng thái nháp");
@@ -516,12 +520,32 @@ public class TripServiceImpl implements TripService {
         }
         TripVehicleAssignment va = vehicleAssignmentRepository.findActiveByTripId(tripId)
                 .orElseThrow(() -> ApplicationException.badRequest("Cần phân công xe có sơ đồ ghế trước khi mở bán"));
-        driverAssignmentRepository.findActiveByTripIdAndDutyRole(tripId, DriverDutyRole.PRIMARY)
+        TripDriverAssignment da = driverAssignmentRepository.findActiveByTripIdAndDutyRole(tripId, DriverDutyRole.PRIMARY)
                 .orElseThrow(() -> ApplicationException.badRequest("Cần phân công tài xế trước khi mở bán"));
 
         Vehicle vehicle = vehicleRepository.findByIdAndCompanyIdForUpdate(va.getVehicle().getId(), companyId)
                 .filter(v -> v.getStatus() == VehicleStatus.ACTIVE)
                 .orElseThrow(() -> ApplicationException.badRequest("Xe được phân công phải đang hoạt động"));
+
+        DriverProfile dp = da.getDriverProfile();
+        if ((dp.getStatus() != null && dp.getStatus() != DriverProfileStatus.ACTIVE)
+                || (dp.getMembership() != null && dp.getMembership().getStatus() != null
+                        && dp.getMembership().getStatus() != CompanyMemberStatus.ACTIVE)
+                || (dp.getMembership() != null && dp.getMembership().getUser() != null
+                        && dp.getMembership().getUser().getAccountStatus() != null
+                        && dp.getMembership().getUser().getAccountStatus() != UserAccountStatus.ACTIVE)) {
+            throw ApplicationException.conflict("Tài xế được phân công đang bị khóa hoặc ngừng hoạt động");
+        }
+
+        if (vehicleAssignmentRepository.hasVehicleTimeConflict(
+                vehicle.getId(), VehicleAssignmentStatus.ACTIVE, tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
+            throw ApplicationException.conflict("Xe đang bị trùng lịch chạy với một chuyến khác");
+        }
+        if (driverAssignmentRepository.hasDriverTimeConflict(
+                dp.getId(), tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
+            throw ApplicationException.conflict("Tài xế đang bị trùng lịch chạy với một chuyến khác");
+        }
+
         snapshotSeatsForTrip(trip, vehicle);
 
         trip.setStatus(TripStatus.SCHEDULED);
@@ -531,37 +555,26 @@ public class TripServiceImpl implements TripService {
         eventPublisher.publishEvent(new TripStateChangedEvent(
                 trip, TripHistoryEventType.PUBLISHED, now, actor, "Khách bắt đầu đặt vé"));
 
-        int totalSeats = (int) tripSeatRepository.countByTripId(trip.getId());
-        TripResponse response = toBaseTripResponse(trip);
-        response.setTotalSeats(totalSeats);
-        response.setAvailableSeats(totalSeats);
-        response.setSeatSummary(TripResponse.SeatSummary.builder()
-                .totalSeats(totalSeats)
-                .availableSeats(totalSeats)
-                .heldSeats(0)
-                .bookedSeats(0)
-                .build());
-        return response;
+        return buildTripResponseWithLiveSeats(trip);
     }
 
     @Override
     @Transactional
     public TripResponse cancelTrip(UUID companyId, UUID tripId, CancelTripRequest request, UserAccount actor) {
+        if (request == null || request.getReason() == null || request.getReason().isBlank()) {
+            throw ApplicationException.badRequest("Lý do hủy chuyến không được để trống");
+        }
+        if (request.getReason().length() > 500) {
+            throw ApplicationException.badRequest("Lý do hủy chuyến tối đa 500 ký tự");
+        }
+        if (request.getDescription() != null && request.getDescription().length() > 2000) {
+            throw ApplicationException.badRequest("Mô tả hủy chuyến tối đa 2000 ký tự");
+        }
         requireActiveCompany(companyId);
         Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, companyId)
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy chuyến xe"));
         if (trip.getStatus() == TripStatus.CANCELLED) {
-            int totalSeats = (int) tripSeatRepository.countByTripId(trip.getId());
-        TripResponse response = toBaseTripResponse(trip);
-        response.setTotalSeats(totalSeats);
-        response.setAvailableSeats(totalSeats);
-        response.setSeatSummary(TripResponse.SeatSummary.builder()
-                .totalSeats(totalSeats)
-                .availableSeats(totalSeats)
-                .heldSeats(0)
-                .bookedSeats(0)
-                .build());
-        return response;
+            return buildTripResponseWithLiveSeats(trip);
         }
         if ((trip.getStatus() != TripStatus.DRAFT && trip.getStatus() != TripStatus.SCHEDULED)
                 || trip.getActualDepartureAt() != null) {
@@ -638,6 +651,9 @@ public class TripServiceImpl implements TripService {
     @Override
     @Transactional(readOnly = true)
     public List<TripResponse> searchPublicTrips(UUID originAreaId, UUID destinationAreaId, LocalDate departureDate) {
+        if (originAreaId == null || destinationAreaId == null || departureDate == null) {
+            throw ApplicationException.badRequest("Vui lòng cung cấp đầy đủ điểm đi, điểm đến và ngày khởi hành");
+        }
         ZoneId defaultZone = ZoneId.of("Asia/Ho_Chi_Minh");
         OffsetDateTime dayStart = departureDate.atStartOfDay(defaultZone).toOffsetDateTime();
         OffsetDateTime dayEnd = departureDate.plusDays(1).atStartOfDay(defaultZone).toOffsetDateTime();
@@ -658,7 +674,7 @@ public class TripServiceImpl implements TripService {
                         Collectors.summingInt(p -> (int) p.getTicketCount())));
 
         return trips.stream().map(t -> {
-            TripResponse dto = toBaseTripResponse(t);
+            TripResponse dto = toPublicTripResponse(t);
             int total = seatCountByTrip.getOrDefault(t.getId(), 0);
             int occupied = activeByTrip.getOrDefault(t.getId(), 0);
             dto.setTotalSeats(total);
@@ -672,7 +688,7 @@ public class TripServiceImpl implements TripService {
     public TripResponse getPublicTrip(UUID tripId, boolean includeSeats) {
         Trip trip = tripRepository.findPublishedTripById(tripId)
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy chuyến đang mở bán"));
-        TripResponse dto = toBaseTripResponse(trip);
+        TripResponse dto = toPublicTripResponse(trip);
         List<TripSeatResponse> seats = loadPublicSeats(tripId);
         int available = (int) seats.stream().filter(TripSeatResponse::isAvailable).count();
         dto.setTotalSeats(seats.size());
@@ -761,6 +777,48 @@ public class TripServiceImpl implements TripService {
         if (!bookingCutoffAt.isBefore(departureAt)) {
             throw ApplicationException.badRequest("Thời điểm khóa đặt vé phải trước giờ khởi hành");
         }
+    }
+
+    private TripResponse buildTripResponseWithLiveSeats(Trip trip) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        List<Booking> expired = bookingRepository.findExpiredHolds(trip.getId(), BookingStatus.HOLDING, now);
+        if (!expired.isEmpty()) {
+            for (Booking b : expired) {
+                b.setStatus(BookingStatus.EXPIRED);
+                List<Ticket> tks = ticketRepository.findAllByBookingId(b.getId());
+                tks.forEach(tk -> {
+                    if (tk.getStatus() == TicketStatus.HOLDING) {
+                        tk.setStatus(TicketStatus.EXPIRED);
+                    }
+                });
+                ticketRepository.saveAllAndFlush(tks);
+            }
+            bookingRepository.saveAllAndFlush(expired);
+        }
+
+        int totalSeats = (int) tripSeatRepository.countByTripId(trip.getId());
+        int confirmed = 0;
+        int held = 0;
+        for (TicketRepository.TripTicketStatusCountProjection row :
+                ticketRepository.countActiveByTripIds(List.of(trip.getId()))) {
+            if (row.getStatus() == TicketStatus.CONFIRMED) {
+                confirmed += (int) row.getTicketCount();
+            } else if (row.getStatus() == TicketStatus.HOLDING) {
+                held += (int) row.getTicketCount();
+            }
+        }
+        TripResponse.SeatSummary summary = buildSeatSummary(totalSeats, confirmed, held);
+        TripResponse response = toBaseTripResponse(trip);
+        response.setTotalSeats(summary.getTotalSeats());
+        response.setAvailableSeats(summary.getAvailableSeats());
+        response.setSeatSummary(summary);
+        return response;
+    }
+
+    private TripResponse toPublicTripResponse(Trip t) {
+        TripResponse dto = toBaseTripResponse(t);
+        dto.setDriverWage(null);
+        return dto;
     }
 
     private TripResponse toBaseTripResponse(Trip t) {

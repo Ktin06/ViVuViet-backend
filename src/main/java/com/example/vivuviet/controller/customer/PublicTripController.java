@@ -26,10 +26,16 @@ public class PublicTripController {
     @GetMapping
     public BaseResponse<List<TripResponse>> searchTrips(
             @RequestParam(required = false) UUID originAreaId,
+            @RequestParam(name = "origin_area_id", required = false) UUID originAreaIdSnake,
             @RequestParam(required = false) UUID destinationAreaId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureDate
+            @RequestParam(name = "destination_area_id", required = false) UUID destinationAreaIdSnake,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureDate,
+            @RequestParam(name = "departure_date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureDateSnake
     ) {
-        return BaseResponse.ok(tripService.searchPublicTrips(originAreaId, destinationAreaId, departureDate));
+        UUID effectiveOrigin = originAreaId != null ? originAreaId : originAreaIdSnake;
+        UUID effectiveDest = destinationAreaId != null ? destinationAreaId : destinationAreaIdSnake;
+        LocalDate effectiveDate = departureDate != null ? departureDate : departureDateSnake;
+        return BaseResponse.ok(tripService.searchPublicTrips(effectiveOrigin, effectiveDest, effectiveDate));
     }
 
     @GetMapping("/{tripId}")

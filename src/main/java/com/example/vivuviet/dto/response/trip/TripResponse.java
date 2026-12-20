@@ -2,6 +2,7 @@ package com.example.vivuviet.dto.response.trip;
 
 import com.example.vivuviet.util.Enums.TripSalesStatus;
 import com.example.vivuviet.util.Enums.TripStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -36,6 +37,7 @@ public class TripResponse {
     private OffsetDateTime actualArrivalAt;
     private OffsetDateTime bookingCutoffAt;
     private Long baseFareAmount;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private Long driverWage;
     private String currency;
     private TripStatus status;

@@ -115,12 +115,11 @@ public class CompanyTripController {
     public BaseResponse<TripResponse> cancelTrip(
             @PathVariable UUID companyId,
             @PathVariable UUID tripId,
-            @RequestBody(required = false) BaseRequest<CancelTripRequest> request,
+            @Valid @RequestBody BaseRequest<CancelTripRequest> request,
             Authentication authentication
     ) {
-        CancelTripRequest payload = request != null ? request.getWsRequest() : null;
         return BaseResponse.ok(tripService.cancelTrip(
-                companyId, tripId, payload, CompanyAuthorization.requireUser(authentication)));
+                companyId, tripId, request.getWsRequest(), CompanyAuthorization.requireUser(authentication)));
     }
 
     @DeleteMapping("/{tripId}")

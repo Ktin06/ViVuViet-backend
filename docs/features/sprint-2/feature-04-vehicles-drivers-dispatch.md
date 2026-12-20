@@ -71,7 +71,7 @@
 
 ### 3.3. Phân công chuyến (4NF — Tách xe & tài xế)
 1. Không phân công cho chuyến `COMPLETED` hoặc `CANCELLED`.
-2. Kiểm tra xe `ACTIVE` thuộc hãng; tài xế `ACTIVE` thuộc hãng; **không trùng khoảng thời gian `[departureAt, expectedArrivalAt]`** với chuyến `SCHEDULED / IN_PROGRESS` khác của cùng xe hoặc cùng tài xế.
+2. Kiểm tra xe `ACTIVE` thuộc hãng; tài xế `ACTIVE` thuộc hãng; **không trùng khoảng thời gian `[departureAt, expectedArrivalAt]`** với chuyến `SCHEDULED / IN_PROGRESS` khác của cùng xe hoặc cùng tài xế (kiểm tra đồng bộ ở cả 3 bước: `PUT assignment`, `PATCH` dời giờ chuyến nháp đã phân công, và `POST publish`).
 3. **Giữ 100% lịch sử thay thế:** Khi đổi xe → dòng `ACTIVE` cũ trong `trip_vehicle_assignments` chuyển `REPLACED` (`unassigned_at = now`), tạo dòng `ACTIVE` mới. Khi đổi tài xế `PRIMARY` → dòng hiệu lực cũ trong `trip_driver_assignments` chuyển `REPLACED`, tạo dòng mới `ASSIGNED`.
 4. **Bảo vệ ghế đã bán khi đổi xe:** Nếu chuyến đã có `bookings`, chỉ cho đổi sang xe mới có **sơ đồ ghế giống hệt** (cùng tập `seatCode`, `rowNo`, `columnNo`); nếu khác → trả `409 Conflict`.
 

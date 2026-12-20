@@ -2,6 +2,7 @@ package com.example.vivuviet.dto.response.booking;
 
 import com.example.vivuviet.util.Enums.PassengerTripStatus;
 import com.example.vivuviet.util.Enums.TicketStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -36,5 +37,6 @@ public class TicketResponse {
     private Boolean paymentCollected;
     private Long collectedAmount;
     private OffsetDateTime collectedAt;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private UUID collectedBy;
 }

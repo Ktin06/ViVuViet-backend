@@ -327,4 +327,115 @@ class TripServiceImplTest {
         TripResponse res = tripService.updateTrip(companyId, trip.getId(), req);
         assertThat(res.getBaseFareAmount()).isEqualTo(180_000L);
     }
+
+    @Test
+    void publishTrip_overlappingVehicleSchedule_throwsConflict() {
+        Vehicle v = new Vehicle();
+        v.setId(UUID.randomUUID());
+        v.setPassengerCapacity(4);
+        v.setStatus(VehicleStatus.ACTIVE);
+        TripVehicleAssignment va = new TripVehicleAssignment();
+        va.setTrip(trip);
+        va.setVehicle(v);
+
+        DriverProfile dp = new DriverProfile();
+        dp.setId(UUID.randomUUID());
+        TripDriverAssignment da = new TripDriverAssignment();
+        da.setDriverProfile(dp);
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(tripRepository.findByIdAndCompanyIdForUpdate(trip.getId(), companyId)).thenReturn(Optional.of(trip));
+        when(vehicleAssignmentRepository.findActiveByTripId(trip.getId())).thenReturn(Optional.of(va));
+        when(driverAssignmentRepository.findActiveByTripIdAndDutyRole(trip.getId(), DriverDutyRole.PRIMARY))
+                .thenReturn(Optional.of(da));
+        when(vehicleRepository.findByIdAndCompanyIdForUpdate(v.getId(), companyId)).thenReturn(Optional.of(v));
+        when(vehicleAssignmentRepository.hasVehicleTimeConflict(
+                eq(v.getId()), eq(VehicleAssignmentStatus.ACTIVE), eq(trip.getId()), any(), any()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> tripService.publishTrip(companyId, trip.getId(), actor))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(409);
+    }
+
+    @Test
+    void updateTrip_assignedDraftShiftedIntoOverlap_throwsConflict() {
+        Vehicle v = new Vehicle();
+        v.setId(UUID.randomUUID());
+        TripVehicleAssignment va = new TripVehicleAssignment();
+        va.setTrip(trip);
+        va.setVehicle(v);
+
+        UpdateTripRequest req = new UpdateTripRequest();
+        req.setDepartureAt(trip.getDepartureAt().plusHours(1));
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(tripRepository.findByIdAndCompanyIdForUpdate(trip.getId(), companyId)).thenReturn(Optional.of(trip));
+        when(vehicleAssignmentRepository.findActiveByTripId(trip.getId())).thenReturn(Optional.of(va));
+        when(vehicleAssignmentRepository.hasVehicleTimeConflict(
+                eq(v.getId()), eq(VehicleAssignmentStatus.ACTIVE), eq(trip.getId()), any(), any()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> tripService.updateTrip(companyId, trip.getId(), req))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(409);
+    }
+
+    @Test
+    void cancelTrip_nullOrBlankReason_throwsBadRequest() {
+        assertThatThrownBy(() -> tripService.cancelTrip(companyId, trip.getId(), null, actor))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(400);
+
+        CancelTripRequest blank = new CancelTripRequest();
+        blank.setReason("   ");
+        assertThatThrownBy(() -> tripService.cancelTrip(companyId, trip.getId(), blank, actor))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void publishTrip_idempotentOnScheduledTripWithBookedSeats_returnsActualAvailableSeats() {
+        trip.setStatus(TripStatus.SCHEDULED);
+        trip.setSalesStatus(TripSalesStatus.OPEN);
+
+        TicketRepository.TripTicketStatusCountProjection confirmedCount =
+                new TicketRepository.TripTicketStatusCountProjection() {
+                    @Override public UUID getTripId() { return trip.getId(); }
+                    @Override public TicketStatus getStatus() { return TicketStatus.CONFIRMED; }
+                    @Override public long getTicketCount() { return 2L; }
+                };
+
+        when(busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)).thenReturn(Optional.of(company));
+        when(tripRepository.findByIdAndCompanyIdForUpdate(trip.getId(), companyId)).thenReturn(Optional.of(trip));
+        when(bookingRepository.findExpiredHolds(eq(trip.getId()), eq(BookingStatus.HOLDING), any())).thenReturn(List.of());
+        when(tripSeatRepository.countByTripId(trip.getId())).thenReturn(4L);
+        when(ticketRepository.countActiveByTripIds(List.of(trip.getId()))).thenReturn(List.of(confirmedCount));
+
+        TripResponse res = tripService.publishTrip(companyId, trip.getId(), actor);
+
+        assertThat(res.getTotalSeats()).isEqualTo(4);
+        assertThat(res.getAvailableSeats()).isEqualTo(2);
+        assertThat(res.getSeatSummary().getConfirmedSeats()).isEqualTo(2);
+        assertThat(res.getSeatSummary().getAvailableSeats()).isEqualTo(2);
+    }
+
+    @Test
+    void getPublicTrip_omitsInternalDriverWage() {
+        trip.setStatus(TripStatus.SCHEDULED);
+        trip.setSalesStatus(TripSalesStatus.OPEN);
+        trip.setDriverWage(400_000L);
+
+        when(tripRepository.findPublishedTripById(trip.getId())).thenReturn(Optional.of(trip));
+        when(bookingRepository.findExpiredHolds(eq(trip.getId()), eq(BookingStatus.HOLDING), any())).thenReturn(List.of());
+        when(tripSeatRepository.findAllByTripIdOrderByRowNoAscColumnNoAsc(trip.getId())).thenReturn(List.of());
+        when(ticketRepository.findAllByTripIdAndStatuses(eq(trip.getId()), any())).thenReturn(List.of());
+
+        TripResponse res = tripService.getPublicTrip(trip.getId(), false);
+        assertThat(res.getDriverWage()).isNull();
+    }
 }
