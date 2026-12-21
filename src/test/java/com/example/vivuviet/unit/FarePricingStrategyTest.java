@@ -20,4 +20,15 @@ class FarePricingStrategyTest {
         assertThat(strategy.calculateSeatFare(trip, seat)).isEqualTo(250_000L);
     }
 
+    @Test
+    void tripFarePricingStrategy_ignoresSeatAndUsesTripFare() {
+        TripFarePricingStrategy strategy = new TripFarePricingStrategy();
+        Trip trip = new Trip();
+        trip.setFareAmount(220_000L);
+        TripSeat seat = new TripSeat();
+        seat.setSeatCode("B2");
+
+        assertThat(strategy.calculateSeatFare(trip, seat)).isEqualTo(220_000L);
+    }
+
 }
