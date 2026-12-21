@@ -12,7 +12,7 @@
 
 - **Entities:** `TripSeat` (`trip_seats`), `Booking` (`bookings`), `Ticket` (`tickets`), `TicketCollection` (`ticket_collections`).
 - **Strategy Pattern (2 nhóm chiến lược):**
-  1. **`FarePricingStrategy`:** Interface tính giá vé theo chính sách (`TripFarePricingStrategy` dùng `trips.fare_amount`, dễ mở rộng `HolidaySurchargeFareStrategy` / `WeekendFareStrategy` không sửa `BookingServiceImpl`).
+  1. **`FarePricingStrategy`:** Interface tính giá vé (`TripFarePricingStrategy` là chiến lược duy nhất, lấy đúng `trips.fare_amount`; không có phụ phí lễ/cuối tuần ở runtime).
   2. **`BookingViewFilterStrategy`:** 7 strategy ứng với 7 tab `BookingViewStatus` (`BOOKED`, `PICKED_UP`, `COMPLETED`, `NO_SHOW`, `CANCELLED`, `HOLDING`, `EXPIRED`) trả về `Specification<Booking>` tương ứng, loại bỏ chuỗi `switch` dài.
 - **Repositories:** `TripSeatRepository`, `BookingRepository` (có `PESSIMISTIC_WRITE`, `JpaSpecificationExecutor`), `TicketRepository`, `TicketCollectionRepository`.
 - **Services & Controllers:**

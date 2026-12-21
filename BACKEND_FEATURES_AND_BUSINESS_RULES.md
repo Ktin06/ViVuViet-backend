@@ -137,7 +137,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 #### Cần code những gì
 - **Entities:** `TripSeat`, `Booking`, `Ticket`, `TicketCollection`.
 - **Strategy Pattern:**
-  - `FarePricingStrategy` (tính giá vé theo chính sách giá: mặc định `TripFarePricingStrategy`, sẵn sàng mở rộng phụ phí lễ/cuối tuần).
+  - `FarePricingStrategy` (tính giá vé theo `trips.fare_amount` — `TripFarePricingStrategy` là chiến lược duy nhất đang chạy; giá vé luôn là giá gốc của chuyến).
   - `BookingViewFilterStrategy` (7 strategy tương ứng 7 tab `BookingViewStatus`: `BOOKED`, `PICKED_UP`, `COMPLETED`, `NO_SHOW`, `CANCELLED`, `HOLDING`, `EXPIRED`).
 - **Services & Controllers:**
   - `CustomerBookingController` (`/me/bookings`, `/me/bookings/{id}`, `/confirm`, `/cancel`)

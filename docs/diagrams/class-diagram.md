@@ -175,12 +175,6 @@ classDiagram
         +calculateSeatFare(Trip trip, TripSeat seat) long
     }
 
-    class HolidaySurchargeFareStrategy {
-        -double SURCHARGE_MULTIPLIER
-        +getStrategyCode() String
-        +calculateSeatFare(Trip trip, TripSeat seat) long
-    }
-
     class BookingViewFilterStrategy {
         <<interface>>
         +getViewStatus() BookingViewStatus
@@ -232,7 +226,6 @@ classDiagram
     }
 
     FarePricingStrategy <|.. TripFarePricingStrategy
-    FarePricingStrategy <|.. HolidaySurchargeFareStrategy
     BookingServiceImpl --> FarePricingStrategy
     BookingServiceImpl --> BookingViewFilterRegistry
     BookingViewFilterRegistry o-- "7" BookingViewFilterStrategy
