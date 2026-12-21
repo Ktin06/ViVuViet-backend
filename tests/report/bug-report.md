@@ -29,3 +29,16 @@ Tổng hợp các lỗi thực tế phát hiện trong quá trình kiểm thử 
 | **BUG-023** (`TC-VAL-07`) | High | Global HTTP Error Handling | Gọi `GET /trips` thiếu tham số, gọi URL không tồn tại hoặc sai HTTP method đều trả `500` thay vì `400 / 404 / 405` | `searchPublicTrips` bị NPE khi `departureDate == null`; `GlobalExceptionHandler` chưa bắt `NoResourceFoundException` (`404`) và `HttpRequestMethodNotSupportedException` (`405`) | Kiểm tra đủ 3 tham số tìm chuyến (`400`) và bổ sung handler `404`, `405`, `406`, `415` cùng fallback `ErrorResponse` 4xx trong `GlobalExceptionHandler` | **FIXED & VERIFIED** |
 | **BUG-024** (`TC-VAL-09`) | Low | Trip Publish Idempotency | Gọi lại `POST .../trips/{id}/publish` trên chuyến `SCHEDULED` đã bán 2/4 ghế trả về `availableSeats = 4` thay vì `2` | Nhánh idempotent trong `publishTrip` gán cứng `availableSeats = totalSeats`, `bookedSeats = 0` | Hết hạn các giữ chỗ quá hạn và tính `SeatSummary` động từ số vé `CONFIRMED` + `HOLDING` thực tế qua `buildTripResponseWithLiveSeats` | **FIXED & VERIFIED** |
 | **BUG-025** (`TC-VAL-10`) | High | Booking Confirmation | Đơn `HOLDING` còn hạn 5 phút vẫn gọi `confirm` thành công (`200 CONFIRMED`) sau khi xe đã xuất bến (`IN_PROGRESS`) | `BookingServiceImpl.confirmBooking` chưa kiểm tra trạng thái hiện tại của chuyến (`SCHEDULED + OPEN` và chưa xuất bến) | Chặn `confirmBooking` với `409 Conflict` nếu chuyến không còn `SCHEDULED + OPEN` hoặc `actualDepartureAt != null` | **FIXED & VERIFIED** |
+
+---
+
+## Bổ sung v4 (21/12/2026) — Regression test cho lỗi review
+
+Các lỗi dưới đây đã được sửa ở `2b847d8` (hoặc commit v4 tương ứng), nay có test tự động chạy trên `main` (38 suite / 209 `@Test`, 209/209 PASS):
+
+| Lỗi (`05-fix-toan-bo-loi-review.md`) | Mô tả | Test regression v4 |
+|---|---|---|
+| **F-02** (BUG-02) | Trùng lịch xe/tài xế khi gán/publish/đổi giờ | `TripAssignmentOverlapIntegrationTests` (9 ca), `TripPublishConflictIntegrationTests` (1 ca: 2 thread publish DRAFT trùng giờ → 1 success, 1 `409`) |
+| **F-05** (BUG-05) | Hủy sau đón/hoàn thành; xác nhận sau xuất bến | `BookingHoldConfirmIntegrationTests` (11 ca), `BookingExpiryPolicyIntegrationTests` (5 ca) |
+| **F-16/F-24/F-35** | 5 AC RTM ghi PASS nhưng thiếu test (`AC-14.1.2`, `AC-06.2.2`, `AC-10.1.3`, `AC-07.1.2`, `AC-06.1.2`) | Đã có test thật: `TripAssignmentOverlapIntegrationTests`, `TripDepartureRulesIntegrationTests`, `BookingHoldConfirmIntegrationTests`, `PostgresConcurrencyIntegrationTest`, `PostgresSchemaIntegrationTest` — RTM mục 4.3 |
+| **F-12** (F-21/F-30) | Chưa test PostgreSQL thật (unique index, 5 trigger, concurrency) | `PostgresSchemaIntegrationTest` (4), `PostgresTriggerIntegrationTest` (7), `PostgresConcurrencyIntegrationTest` (1) trên Testcontainers `postgres:16-alpine` — 12/12 PASS |

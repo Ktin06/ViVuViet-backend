@@ -243,7 +243,7 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 
 ### 4.1. Bảng Truy xuất Xuôi (`FN → UC → US → AC → BR → TC`)
 
-| FN | UC | US | AC (Happy Path / Edge Case) | BR (BS) | TC | Suite kiểm thử tự động (27 suites / 141 `@Test`) |
+| FN | UC | US | AC (Happy Path / Edge Case) | BR (BS) | TC | Suite kiểm thử tự động (38 suites / 209 `@Test`) |
 |---|---|---|---|---|---|---|
 | `FN-01` | `UC-01` | `US-01.1` | `AC-01.1.1`, `AC-01.1.2`, `AC-01.1.3` | `BR-01`, `BR-02` | `TC-01.1.1..3` | `UT-01` (`NormalizationUtilsTest`), `UT-07` (`AuthServiceImplTest`), `E2E-01` (`AuthAndTripIntegrationTests`) |
 | `FN-01` | `UC-02` | `US-02.1`, `US-02.2` | `AC-02.1.1..3`, `AC-02.2.1..4` | `BR-01`, `BR-02`, `BR-03`, `BR-04` | `TC-02.1.1..3`, `TC-02.2.1..4` | `UT-02` (`JwtServiceTest`), `UT-07` (`AuthServiceImplTest`), `E2E-01`, `E2E-04` (`AuthRbacNegativeIntegrationTests`) |
@@ -281,3 +281,13 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 | `E2E-04` (`AuthRbacNegativeIntegrationTests`) | `TC-02.2.4`, `TC-12.1.3` | `AC-02.2.4`, `AC-12.1.3` | `US-02.2`, `US-12.1` | `BR-03`, `BR-04` | `SecurityConfig`, `JwtAuthenticationFilter`, `CompanyAuthorization` |
 | `E2E-05` (`TripBookingEdgeIntegrationTests`) | `TC-06.1.3`, `TC-07.1.2`, `TC-12.1.2` | `AC-06.1.3`, `AC-07.1.2`, `AC-12.1.2` | `US-06.1`, `US-07.1`, `US-12.1` | `BR-08`, `BR-12`, `BR-20` | `TripServiceImpl`, `BookingServiceImpl` |
 | `E2E-06` (`DriverIncidentLifecycleIntegrationTests`) | `TC-09..11`, `TC-16` | `AC-09.1..11.1`, `AC-16.1` | `US-09.1..11.1`, `US-16.1` | `BR-14..18`, `BR-25` | `DriverServiceImpl`, `CompanyIncidentServiceImpl` |
+
+### 4.3. Bổ sung v4 — 5 AC trước đây chỉ test tay nay có test tự động (F-16/F-24/F-35)
+
+| AC | Hành vi | Test tự động (v4, chạy trên main) |
+|---|---|---|
+| `AC-14.1.2` | Gán/publish/đổi giờ trùng lịch xe/tài xế → `409`; 2 DRAFT trùng giờ chỉ 1 publish thành công | `TripAssignmentOverlapIntegrationTests` (`assignSameVehicleOverlappingScheduledTrip_returnsConflict`, `assignSameDriverOverlappingScheduledTrip_returnsConflict`, `twoDraftsSameWindowCanBothBeAssigned_thenOnlyOnePublishes`, `updateDraftScheduleIntoOverlap_returnsConflictAndKeepsOldTimes`) + `TripPublishConflictIntegrationTests.concurrentPublishOfTwoOverlappingDrafts_exactlyOneSucceeds` |
+| `AC-06.2.2` | Xác nhận khi `hold_expires_at <= now` → `EXPIRED`, ghế mở, `409` | `BookingHoldConfirmIntegrationTests.confirmAfterHoldExpired_returnsConflictAndReleasesSeat` + `BookingExpiryPolicyIntegrationTests.confirmExactlyAtHoldExpiry_isRejected` |
+| `AC-10.1.3` | Xuất bến sớm quá 60' → `409`; `actualAt > now+1'` → `400`; hoàn thành khi `actualArrival < actualDeparture` → `409` | `TripDepartureRulesIntegrationTests` (`departMoreThanSixtyMinutesEarly_returnsConflictAndStaysScheduled`, `departWithinSixtyMinuteWindow_succeedsAndRecordsActualDeparture`, `actualAtMoreThanOneMinuteInFuture_returnsBadRequest`, `completeBeforeActualDeparture_returnsConflictAndStaysInProgress`) |
+| `AC-07.1.2` | Hủy đơn `EXPIRED` → `409`; hủy lần 2 idempotent giữ `cancelledAt` | `BookingHoldConfirmIntegrationTests` (`confirmWhenBookingExpired_returnsConflict`, `cancelTwice_isIdempotentAndKeepsCancelledAt`) |
+| `AC-06.1.2` | Hai khách đặt đồng thời một ghế chỉ 1 thành công | `PostgresConcurrencyIntegrationTest.tenConcurrentBookingRequestsForOneSeat_exactlyOneSucceeds` + `PostgresSchemaIntegrationTest.ukTicketsActiveSeat_blocksSecondActiveTicketOnSameSeat` |
