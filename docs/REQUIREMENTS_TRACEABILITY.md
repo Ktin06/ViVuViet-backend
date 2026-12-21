@@ -32,7 +32,7 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 | Mã BR (BS) | Tên quy tắc | Mô tả đặc tả nghiệp vụ | Tầng bảo vệ |
 |---|---|---|---|
 | **BR-01** | Định danh duy nhất & chuẩn hóa | `email` chuẩn hóa chữ thường, `phone` bỏ khoảng trắng/dấu gạch (≥ 9 chữ số), duy nhất toàn bảng `users`. Trùng trả `409 Conflict` (`USER_EXITS`). | App + DB `UNIQUE` |
-| **BR-02** | Bảo mật mật khẩu & trạng thái tài khoản | Mật khẩu hash bằng `BCrypt`; chỉ cho đăng nhập khi `account_status = ACTIVE` (khác trả `403 USER_DEACTIVATE`). | App (`AuthServiceImpl`) |
+| **BR-02** | Bảo mật mật khẩu, trạng thái & khóa đăng nhập sai | Mật khẩu hash bằng `BCrypt`; chỉ cho đăng nhập khi `account_status = ACTIVE` (khác trả `403 USER_DEACTIVATE`). Sai quá 5 lần trong 15 phút bị khóa tạm thời 15 phút (`429 TOO_MANY_REQUESTS` + `Retry-After: 900` qua `LoginAttemptService`). | App (`AuthServiceImpl`, `LoginAttemptService`) |
 | **BR-03** | Refresh Token Rotation, Logout Blacklist & Khóa ký an toàn | Refresh token chỉ lưu SHA-256 hash trong `auth_sessions`; mỗi lần refresh thu hồi phiên cũ (`revoked_at = now`). Logout đưa hash access token vào `blacklist_tokens`. Không đặt cứng secret JWT công khai: nếu `AUTH_JWT_SECRET` để trống hoặc trùng chuỗi mẫu công khai, `JwtService` tự sinh khóa ngẫu nhiên 256-bit bằng `SecureRandom` trong RAM. | App + DB (`auth_sessions`, `blacklist_tokens`) |
 | **BR-04** | Cô lập Multi-Tenant (Chống BOLA) | Mọi API `/bus-companies/{companyId}/...` yêu cầu authority `COMPANY_ADMIN:<companyId>` kèm `users`, `company_members`, `bus_companies` đều `ACTIVE`; khác hãng trả `403`. | Spring Security (`@companyAuth`) |
 | **BR-05** | Cập nhật hồ sơ & xác minh SĐT | Đổi `phone` phải không trùng user khác và reset `phone_verified_at = null`. | App (`MeService`) |
@@ -94,6 +94,7 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
     - `AC-02.1.1` `[Happy Path]`: Đăng nhập đúng `identifier` (SĐT hoặc Email) và `password` với tài khoản `ACTIVE` → trả `accessToken`, `refreshToken`, `user` (kèm `authorities[]`), `companies[]`, lưu SHA-256 hash vào `auth_sessions`. (`TC-02.1.1`)
     - `AC-02.1.2` `[Edge Case]`: Sai mật khẩu hoặc không tìm thấy tài khoản → trả `401 Unauthorized`. (`TC-02.1.2`)
     - `AC-02.1.3` `[Edge Case]`: Tài khoản có `account_status != ACTIVE` (đã khóa/đình chỉ) → từ chối `403 Forbidden` (`USER_DEACTIVATE`). (`TC-02.1.3`)
+    - `AC-02.1.4` `[Edge Case]`: Đăng nhập sai quá 5 lần trong 15 phút → khóa tạm thời 15 phút, trả `429 Too Many Requests` (`Retry-After: 900`); đăng nhập thành công đặt lại bộ đếm. (`TC-02.1.4`)
 - **`US-02.2`**: Là Người dùng đã đăng nhập, tôi muốn làm mới phiên (Refresh Rotation) và đăng xuất an toàn (Blacklist) để bảo vệ tài khoản.
   - **Business Rules liên quan:** `BR-03`, `BR-04`
   - **Acceptance Criteria:**
@@ -243,25 +244,25 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 
 ### 4.1. Bảng Truy xuất Xuôi (`FN → UC → US → AC → BR → TC`)
 
-| FN | UC | US | AC (Happy Path / Edge Case) | BR (BS) | TC | Suite kiểm thử tự động (50 suite / 347 test cuối R5; R2: 38 suite / 209 `@Test`) |
+| FN | UC | US | AC (Happy Path / Edge Case) | BR (BS) | TC | Suite kiểm thử tự động (54 file / 50 suite / 347 lượt thực thi; trước V4: 27 suite / 141 `@Test`) |
 |---|---|---|---|---|---|---|
 | `FN-01` | `UC-01` | `US-01.1` | `AC-01.1.1`, `AC-01.1.2`, `AC-01.1.3` | `BR-01`, `BR-02` | `TC-01.1.1..3` | `UT-01` (`NormalizationUtilsTest`), `UT-07` (`AuthServiceImplTest`), `E2E-01` (`AuthAndTripIntegrationTests`) |
-| `FN-01` | `UC-02` | `US-02.1`, `US-02.2` | `AC-02.1.1..3`, `AC-02.2.1..4` | `BR-01`, `BR-02`, `BR-03`, `BR-04` | `TC-02.1.1..3`, `TC-02.2.1..4` | `UT-02` (`JwtServiceTest`), `UT-07` (`AuthServiceImplTest`), `E2E-01`, `E2E-04` (`AuthRbacNegativeIntegrationTests`) |
+| `FN-01` | `UC-02` | `US-02.1`, `US-02.2` | `AC-02.1.1..4`, `AC-02.2.1..4` | `BR-01`, `BR-02`, `BR-03`, `BR-04` | `TC-02.1.1..4`, `TC-02.2.1..4` | `UT-02` (`JwtServiceTest`), `UT-07` (`AuthServiceImplTest`), `LoginAttemptServiceTest`, `AuthLoginThrottleIntegrationTests`, `E2E-01`, `E2E-04` (`AuthRbacNegativeIntegrationTests`) |
 | `FN-01` | `UC-03` | `US-03.1` | `AC-03.1.1`, `AC-03.1.2` | `BR-01`, `BR-05` | `TC-03.1.1..2` | `UT-08` (`ProfileServiceImplTest`), `E2E-01` (`AuthAndTripIntegrationTests`) |
 | `FN-02` | `UC-04` | `US-04.1` | `AC-04.1.1..3` | `BR-06` | `TC-04.1.1..3` | `UT-01`, `UT-09` (`AreaServiceImplTest`), `E2E-01` (`AuthAndTripIntegrationTests`) |
 | `FN-02` | `UC-05` | `US-05.1` | `AC-05.1.1`, `AC-05.1.2` | `BR-06`, `BR-07` | `TC-05.1.1..2` | `E2E-02` (`Sprint2BookingDriverDashboardTests`), `E2E-05` (`TripBookingEdgeIntegrationTests`) |
-| `FN-02` | `UC-06` | `US-06.1`, `US-06.2` | `AC-06.1.1..3`, `AC-06.2.1..3` | `BR-07`..`BR-11` | `TC-06.1.1..3`, `TC-06.2.1..3` | `UT-03` (`FarePricingStrategyTest`), `UT-06` (`GlobalExceptionHandlerTest`), `UT-12` (`BookingServiceImplTest`), `E2E-02`, `E2E-05` |
-| `FN-02` | `UC-07` | `US-07.1` | `AC-07.1.1`, `AC-07.1.2` | `BR-12` | `TC-07.1.1..2` | `UT-12` (`BookingServiceImplTest`), `E2E-02`, `E2E-05` |
+| `FN-02` | `UC-06` | `US-06.1`, `US-06.2` | `AC-06.1.1..3`, `AC-06.2.1..3` | `BR-07`..`BR-11` | `TC-06.1.1..4`, `TC-06.2.1..3` | `UT-03` (`FarePricingStrategyTest`), `UT-06` (`GlobalExceptionHandlerTest`), `UT-12` (`BookingServiceImplTest`), `PostgresSchemaIntegrationTest`, `PostgresTriggerIntegrationTest`, `PostgresConcurrencyIntegrationTest`, `E2E-02`, `E2E-05` |
+| `FN-02` | `UC-07` | `US-07.1` | `AC-07.1.1`, `AC-07.1.2` | `BR-12` | `TC-07.1.1..3` | `UT-12` (`BookingServiceImplTest`), `BookingCancelRulesIntegrationTests`, `BookingCancelEdgeIntegrationTests`, `E2E-02`, `E2E-05` |
 | `FN-03` | `UC-08` | `US-08.1` | `AC-08.1.1`, `AC-08.1.2` | `BR-04`, `BR-13` | `TC-08.1.1..2` | `UT-16` (`DriverServiceImplTest`), `E2E-02` (`Sprint2BookingDriverDashboardTests`) |
 | `FN-03` | `UC-09` | `US-09.1` | `AC-09.1.1`, `AC-09.1.2` | `BR-14` | `TC-09.1.1..2` | `UT-16` (`DriverServiceImplTest`), `E2E-02`, `E2E-06` (`DriverIncidentLifecycleIntegrationTests`) |
-| `FN-03` | `UC-10` | `US-10.1` | `AC-10.1.1..3` | `BR-15`, `BR-16`, `BR-17` | `TC-10.1.1..3` | `UT-05` (`TripHistoryEventListenerTest`), `UT-16` (`DriverServiceImplTest`), `E2E-02`, `E2E-06` |
+| `FN-03` | `UC-10` | `US-10.1` | `AC-10.1.1..3` | `BR-15`, `BR-16`, `BR-17` | `TC-10.1.1..4` | `UT-05` (`TripHistoryEventListenerTest`), `UT-16` (`DriverServiceImplTest`), `PaymentCollectionConcurrencyTests`, `E2E-02`, `E2E-06` |
 | `FN-03` | `UC-11` | `US-11.1` | `AC-11.1.1`, `AC-11.1.2` | `BR-18` | `TC-11.1.1..2` | `UT-16` (`DriverServiceImplTest`), `E2E-03` (`Sprint3AdminAndIncidentIntegrationTests`), `E2E-06` |
 | `FN-04` | `UC-12` | `US-12.1` | `AC-12.1.1..3` | `BR-04`, `BR-19`, `BR-20` | `TC-12.1.1..3` | `UT-05`, `UT-06`, `UT-10` (`RouteServiceImplTest`), `UT-11` (`TripServiceImplTest`), `E2E-01`, `E2E-04`, `E2E-05` |
 | `FN-04` | `UC-13` | `US-13.1` | `AC-13.1.1`, `AC-13.1.2` | `BR-04`, `BR-21`, `BR-22` | `TC-13.1.1..2` | `UT-14` (`VehicleServiceImplTest`), `UT-15` (`CompanyDriverServiceImplTest`), `E2E-02` |
-| `FN-04` | `UC-14` | `US-14.1` | `AC-14.1.1`, `AC-14.1.2` | `BR-04`, `BR-23` | `TC-14.1.1..2` | `UT-11` (`TripServiceImplTest`), `E2E-02` (`Sprint2BookingDriverDashboardTests`) |
+| `FN-04` | `UC-14` | `US-14.1` | `AC-14.1.1`, `AC-14.1.2` | `BR-04`, `BR-23` | `TC-14.1.1..3` | `UT-11` (`TripServiceImplTest`), `TripAssignmentOverlapIntegrationTests`, `TripPublishConflictIntegrationTests`, `TripPublishIdempotencyTest`, `E2E-02` (`Sprint2BookingDriverDashboardTests`) |
 | `FN-04` | `UC-15` | `US-15.1` | `AC-15.1.1..3` | `BR-04`, `BR-12`, `BR-24` | `TC-15.1.1..3` | `UT-04` (`BookingViewFilterRegistryTest`), `UT-12`, `UT-13` (`CompanyCustomerServiceImplTest`), `E2E-02` |
 | `FN-04` | `UC-16` | `US-16.1` | `AC-16.1.1`, `AC-16.1.2` | `BR-04`, `BR-25` | `TC-16.1.1..2` | `UT-20` (`CompanyIncidentServiceImplTest`), `E2E-03`, `E2E-06` |
-| `FN-04` | `UC-17` | `US-17.1` | `AC-17.1.1`, `AC-17.1.2` | `BR-04`, `BR-26` | `TC-17.1.1..2` | `UT-17` (`DashboardServiceImplTest`), `UT-18` (`RevenueServiceImplTest`), `E2E-02`, `E2E-03` |
+| `FN-04` | `UC-17` | `US-17.1` | `AC-17.1.1`, `AC-17.1.2` | `BR-04`, `BR-26` | `TC-17.1.1..3` | `UT-17` (`DashboardServiceImplTest`), `UT-18` (`RevenueServiceImplTest`), `RevenueCancelledCollectedTest`, `E2E-02`, `E2E-03` |
 | `FN-04` | `UC-18` | `US-18.1` | `AC-18.1.1`, `AC-18.1.2` | `BR-01`, `BR-04`, `BR-27` | `TC-18.1.1..2` | `UT-19` (`CompanyAdminServiceImplTest`), `E2E-03` (`Sprint3AdminAndIncidentIntegrationTests`) |
 
 ### 4.2. Bảng Truy xuất Ngược khi phát sinh lỗi (`TC → AC → US → BR/BS`)

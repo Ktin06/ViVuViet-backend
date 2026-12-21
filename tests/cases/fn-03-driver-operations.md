@@ -3,11 +3,11 @@
 - **Phạm vi:** `UC-08` (Xem lịch chạy, xe được giao & hồ sơ tài xế), `UC-09` (Nhận/từ chối phân công & chuẩn bị), `UC-10` (Khởi hành, điểm danh, thu tiền mặt idempotent & hoàn thành), `UC-11` (Báo cáo sự cố dọc đường)
 - **Business Rules liên quan:** `BR-04`, `BR-13`, `BR-14`, `BR-15`, `BR-16`, `BR-17`, `BR-18`
 - **Tài liệu tổng hợp:** [functional-and-e2e.md](functional-and-e2e.md) | **RTM:** [docs/REQUIREMENTS_TRACEABILITY.md](../../docs/REQUIREMENTS_TRACEABILITY.md)
-- **Automation Suites:** `TripHistoryEventListenerTest` (`UT-05`), `DriverServiceImplTest` (`UT-16`), `Sprint2BookingDriverDashboardTests` (`E2E-02`), `Sprint3AdminAndIncidentIntegrationTests` (`E2E-03`), `DriverIncidentLifecycleIntegrationTests` (`E2E-06`)
+- **Automation Suites:** `TripHistoryEventListenerTest` (`UT-05`), `DriverServiceImplTest` (`UT-16`), `PaymentCollectionConcurrencyTests`, `Sprint2BookingDriverDashboardTests` (`E2E-02`), `Sprint3AdminAndIncidentIntegrationTests` (`E2E-03`), `DriverIncidentLifecycleIntegrationTests` (`E2E-06`)
 
 ---
 
-## Danh sách Ca kiểm thử (`TC-08.1.1` – `TC-11.1.2`)
+## Danh sách Ca kiểm thử (`TC-08.1.1` – `TC-11.1.2`, `10` ca)
 
 | Mã TC | Phân hệ | Mô tả | Trace (`AC` → `US` → `BR/BS`) | Dữ liệu đầu vào | Thao tác / API | Kết quả mong đợi | Trạng thái |
 |---|---|---|---|---|---|---|---|
@@ -17,6 +17,7 @@
 | `TC-09.1.2` | `FN-03` Driver | `[Edge Case]` Từ chối chuyến thiếu `reason` hoặc nhảy bước trạng thái chuẩn bị | `AC-09.1.2` → `US-09.1` (`UC-09`) → `BR-14` | `POST .../reject` với `reason=""` hoặc chuyển tắt `ACCEPTED → ARRIVED` | Gọi API bằng JWT Driver | HTTP `400 Bad Request` / `409 Conflict`; trạng thái phân công không thay đổi | **PASS** |
 | `TC-10.1.1` | `FN-03` Driver | `[Happy Path]` Luồng chạy chuyến: Khởi hành → Điểm danh → Thu tiền → Hoàn thành | `AC-10.1.1` → `US-10.1` (`UC-10`) → `BR-15`, `BR-16`, `BR-17` | Chuyến `SCHEDULED` đã `ACCEPTED`, vé `CONFIRMED`, `collectedAmount=180000` | 1. `PATCH .../status` (`IN_PROGRESS`)<br>2. `PATCH .../passengers/{tId}/status` (`PICKED_UP` → `DROPPED_OFF`)<br>3. `POST .../collect-payment`<br>4. `PATCH .../status` (`COMPLETED`) | Chuyến chuyển `IN_PROGRESS → COMPLETED`; vé ghi `boardedAt`/`completedAt`; lưu `ticket_collections`; Observer ghi `STARTED` & `COMPLETED` | **PASS** |
 | `TC-10.1.2` | `FN-03` Driver | `[Edge Case]` Xác nhận thu tiền mặt lặp lại (cùng số tiền idempotent / khác số tiền conflict) | `AC-10.1.2` → `US-10.1` (`UC-10`) → `BR-17` | Vé đã thu `180000`đ; gọi lại với `180000`đ và gọi lại với `150000`đ | Gọi `POST /me/driver-trips/{id}/passengers/{tId}/collect-payment` | Cùng số tiền: HTTP `200` trả biên nhận cũ (không nhân đôi). Khác số tiền: HTTP `409 Conflict` | **PASS** |
+| `TC-10.1.4` | `FN-03` Driver | `[Edge Case — PostgreSQL 16]` Chặn thu tiền lệch giá vé (`collectedAmount != fare_amount`) và khóa đồng thời 2 request thu tiền trên cùng 1 vé | `AC-10.1.2` → `US-10.1` (`UC-10`) → `BR-17` | Vé giá `220.000`đ: gửi `collectedAmount=1.000`đ hoặc bắn 2 luồng thu `220.000`đ đồng thời | Gọi `POST .../collect-payment` (`PaymentCollectionConcurrencyTests`) | Lệch giá vé trả `409 Conflict`, không tạo `ticket_collections`; 2 luồng cùng số tiền trả `200` idempotent và chỉ ghi 1 bản ghi DB | **PASS** |
 | `TC-10.1.3` | `FN-03` Driver | `[Edge Case]` Chặn `actualAt > now + 1p`, `actualArrival < actualDeparture`, điểm danh khi chưa chạy | `AC-10.1.3` → `US-10.1` (`UC-10`) → `BR-15`, `BR-16` | `actualAt = now + 10m` / `actualArrivalAt < actualDepartureAt` / điểm danh trên chuyến `SCHEDULED` | Gọi `PATCH .../status` và `PATCH .../passengers/{tId}/status` | HTTP `400 Bad Request` / `409 Conflict`; không cho chuyển trạng thái sai | **PASS** |
 | `TC-11.1.1` | `FN-03` Incident | `[Happy Path]` Tài xế được phân công báo cáo sự cố dọc đường | `AC-11.1.1` → `US-11.1` (`UC-11`) → `BR-18` | `type="TRAFFIC"`, `description="Ùn tắc trạm thu phí"` trên chuyến đang phân công | Gọi `POST /me/driver-trips/{tripId}/incidents` | HTTP `200`, tạo `TripIncident` với `status=OPEN`, `openedAt=now` | **PASS** |
 | `TC-11.1.2` | `FN-03` Incident | `[Edge Case]` Chặn tài xế không thuộc chuyến hoặc Customer báo sự cố | `AC-11.1.2` → `US-11.1` (`UC-11`) → `BR-04`, `BR-18` | JWT tài xế khác không được phân công chuyến (hoặc JWT Customer) | Gọi `POST /me/driver-trips/{tripId}/incidents` | HTTP `403 Forbidden` / `404 Not Found` | **PASS** |
