@@ -16,6 +16,8 @@ public interface AuthService {
 
     TokenResponse login(LoginRequest request, String deviceInfo);
 
+    TokenResponse login(LoginRequest request, String deviceInfo, String clientIp);
+
     TokenResponse refresh(RefreshRequest request, String deviceInfo);
 
     void logout(String refreshToken, String rawAccessToken);

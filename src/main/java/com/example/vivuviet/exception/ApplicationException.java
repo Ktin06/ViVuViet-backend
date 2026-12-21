@@ -38,4 +38,8 @@ public class ApplicationException extends RuntimeException {
     public static ApplicationException forbidden(String message) {
         return new ApplicationException(ApplicationCode.UNKNOWN_ERROR, HttpStatus.FORBIDDEN, message);
     }
+
+    public static ApplicationException tooManyRequests(String message) {
+        return new ApplicationException(ApplicationCode.TOO_MANY_REQUESTS, HttpStatus.TOO_MANY_REQUESTS, message);
+    }
 }

@@ -19,6 +19,7 @@ import com.example.vivuviet.repository.auth.UserRepository;
 import com.example.vivuviet.repository.company.CompanyMemberRepository;
 import com.example.vivuviet.repository.company.CompanyMemberRoleRepository;
 import com.example.vivuviet.security.JwtService;
+import com.example.vivuviet.security.LoginAttemptService;
 import com.example.vivuviet.service.auth.AuthService;
 import com.example.vivuviet.util.Enums.BusCompanyStatus;
 import com.example.vivuviet.util.Enums.CompanyMemberRoleType;
@@ -49,6 +50,7 @@ public class AuthServiceImpl implements AuthService {
     private final CompanyMemberRoleRepository companyMemberRoleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginAttemptService loginAttemptService;
 
     @Override
     @Transactional
@@ -79,12 +81,21 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public TokenResponse login(LoginRequest request, String deviceInfo) {
+        return login(request, deviceInfo, null);
+    }
+
+    @Override
+    @Transactional
+    public TokenResponse login(LoginRequest request, String deviceInfo, String clientIp) {
         String identifier = request.getIdentifier().trim();
+        String attemptKey = LoginAttemptService.key(identifier, clientIp);
+        loginAttemptService.checkAllowed(attemptKey);
         UserAccount user = identifier.contains("@")
                 ? userRepository.findByEmailIgnoreCase(NormalizationUtils.normalizeEmail(identifier)).orElse(null)
                 : userRepository.findByPhone(NormalizationUtils.normalizePhone(identifier)).orElse(null);
 
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            loginAttemptService.recordFailure(attemptKey);
             throw ApplicationException.unauthorized(
                     ApplicationCode.INVALID_PASSWORD, "Thông tin đăng nhập hoặc mật khẩu không đúng");
         }
@@ -92,6 +103,7 @@ public class AuthServiceImpl implements AuthService {
             throw new ApplicationException(
                     ApplicationCode.USER_DEACTIVATE, HttpStatus.FORBIDDEN, "Tài khoản đang bị khóa hoặc chưa kích hoạt");
         }
+        loginAttemptService.reset(attemptKey);
 
         return issueTokens(user, deviceInfo);
     }
