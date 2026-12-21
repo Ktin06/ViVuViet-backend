@@ -26,7 +26,7 @@ flowchart TD
     Browser -->|HTTPS 443| AdminApp
     Browser -->|HTTPS 443| CustomerApp
     Browser -->|HTTPS 443| DriverApp
-    Browser -.->|"Mở trước 30–60s (wake-up Free Tier)"| SpringApp
+    Browser -.->|"Mở trước 1–2,5 phút (wake-up Free Tier)"| SpringApp
     AdminApp -->|HTTPS REST + JWT| SpringApp
     CustomerApp -->|HTTPS REST + JWT| SpringApp
     DriverApp -->|HTTPS REST + JWT| SpringApp
@@ -75,7 +75,7 @@ flowchart LR
 | **Frontend Tài xế (`driver`)** | https://vivuviet-frontend-driver.pages.dev/ | Cloudflare Pages (Static Export `out/`) |
 
 > **Lưu ý cho giảng viên / người dùng thử nghiệm:**
-> Backend hiện được triển khai trên **Render Free Tier** (server không bật 24/7 và sẽ tự chuyển sang trạng thái ngủ khi không có request trong một khoảng thời gian). Vui lòng mở trước trang **Swagger UI** (`https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html`) và **đợi server khởi động xong (khoảng 30–60 giây cho đến khi Swagger UI tải hoàn tất)** rồi mới truy cập vào 3 cổng Frontend trên Cloudflare Pages (`user`, `admin`, `driver`) để sử dụng ổn định, tránh lỗi timeout hoặc cold-start ở request đầu tiên.
+> Backend hiện được triển khai trên **Render Free Tier** (server không bật 24/7 và sẽ tự chuyển sang trạng thái ngủ khi không có request trong một khoảng thời gian). Vui lòng mở trước trang **Swagger UI** (`https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html`) và **đợi server khởi động xong (khoảng 1–2,5 phút cho đến khi Swagger UI tải hoàn tất)** rồi mới truy cập vào 3 cổng Frontend trên Cloudflare Pages (`user`, `admin`, `driver`) để sử dụng ổn định, tránh lỗi timeout hoặc cold-start ở request đầu tiên.
 
 ### Tài khoản Demo trải nghiệm (`DemoDataSeeder`, mật khẩu chung: `Password123!`)
 

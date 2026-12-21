@@ -12,8 +12,8 @@ flowchart TD
 
     subgraph Backend["ViVuViet Backend — Spring Boot 4 / Java 17"]
         Security["Security & Auth Layer<br/>(SecurityConfig, JwtAuthenticationFilter,<br/>JwtService, CompanyAuthorization)"]
-        Controllers["Presentation Layer — MVC<br/>(17 @RestController, 72 REST Endpoints,<br/>GlobalExceptionHandler)"]
-        Services["Business Logic Layer<br/>(16 @Service: 14 Domain ServiceImpl + 2 Security/Auth Services)"]
+        Controllers["Presentation Layer — MVC<br/>(17 @RestController, 72 REST Endpoints,<br/>1 @RestControllerAdvice GlobalExceptionHandler)"]
+        Services["Business Logic Layer<br/>(17 @Service: 14 Domain ServiceImpl + 3 Auth/Security Services)"]
         Patterns["Design Pattern Modules<br/>- Strategy: FarePricingStrategy, BookingViewFilterStrategy<br/>- Observer: TripStateChangedEvent -> TripHistoryEventListener"]
         Repos["Data Access Layer<br/>(22 Spring Data JPA Repositories)"]
     end
@@ -55,19 +55,19 @@ flowchart TD
 
 | # | Design Pattern | Cài đặt thực tế trong mã nguồn | Số lượng / Vị trí |
 |---|---|---|---|
-| 1 | **Singleton** | Spring IoC Container quản lý vòng đời singleton mặc định cho toàn bộ bean (`@RestController`, `@Service`, `@Repository`, `@Component`, `@Configuration`, `@Bean` như `PasswordEncoder`, `SecurityFilterChain`). | **65 Singleton beans** (`17` Controller + `16` Service + `22` Repo + `2` Configuration + `8` Component) |
+| 1 | **Singleton** | Spring IoC Container quản lý vòng đời singleton mặc định cho toàn bộ bean (`@RestController`, `@Service`, `@Repository`, `@Component`, `@Configuration`, `@Bean` như `PasswordEncoder`, `SecurityFilterChain`). | **65 Singleton beans** (`17` `@RestController` + `17` `@Service` + `22` `JpaRepository` + `2` `@Configuration` + `7` `@Component`) + `1` `@RestControllerAdvice` (`GlobalExceptionHandler`) |
 | 2 | **MVC Architecture** | Phân tách chặt `Controller` ↔ `DTO (Request/Response)` ↔ `Service` ↔ `Repository/Entity`. | Toàn bộ `src/main/java/com/example/vivuviet/` |
 | 3 | **Repository** | 22 Spring Data JPA Repository interface tách biệt truy vấn SQL/JPQL và khóa `PESSIMISTIC_WRITE` khỏi tầng Service. | `repository/{auth,booking,company,route,trip,vehicle}/*Repository.java` |
-| 4 | **Strategy** | **2 cụm Strategy chuẩn GoF:**<br>1. `FarePricingStrategy` (`TripFarePricingStrategy`) — **chiến lược duy nhất**, giá vé luôn bằng `trips.fare_amount` (base-fare-only, quyết định chủ dự án 2026-12-21: đã bỏ `HolidaySurchargeFareStrategy`, không có property chọn chiến lược, không còn phụ thu lễ ở runtime).<br>2. `BookingViewFilterStrategy` + `BookingViewFilterRegistry` (7 chiến lược lọc & phân loại `HOLDING`, `EXPIRED`, `CANCELLED`, `COMPLETED`, `PICKED_UP`, `NO_SHOW`, `BOOKED`). | `strategy/pricing/**` & `strategy/booking/**` |
+| 4 | **Strategy** | **2 cụm Strategy chuẩn GoF:**<br>1. `FarePricingStrategy` (`TripFarePricingStrategy`) — **chiến lược duy nhất**, giá vé luôn bằng `trips.fare_amount` (base-fare-only, không có phụ thu ngày lễ hay cấu hình chọn chiến lược).<br>2. `BookingViewFilterStrategy` + `BookingViewFilterRegistry` (7 chiến lược lọc & phân loại `HOLDING`, `EXPIRED`, `CANCELLED`, `COMPLETED`, `PICKED_UP`, `NO_SHOW`, `BOOKED`). | `strategy/pricing/**` & `strategy/booking/**` |
 | 5 | **Observer** | Spring `ApplicationEventPublisher` phát sự kiện `TripStateChangedEvent` khi tạo/phân công/mở bán/nhận/từ chối/bắt đầu/hoàn thành/hủy chuyến (`TripHistoryEventType`); `TripHistoryEventListener` (`@EventListener`) tự động lắng nghe và ghi bảng `trip_history_events`. | `event/TripStateChangedEvent.java`, `event/TripHistoryEventListener.java` |
 
 ---
 
-## 4. Pricing — base-fare-only (F-23, quyết định chủ dự án 2026-12-21)
+## 4. Chính sách giá vé (Base-Fare-Only — `TripFarePricingStrategy`)
 
-- Giá mỗi vé = `trips.fare_amount` qua duy nhất `TripFarePricingStrategy` (`FarePricingStrategy.calculateSeatFare(trip, seat)` trả `trip.getFareAmount()`), inject bằng `@Primary` vào `BookingServiceImpl`; snapshot vào `tickets.fare_amount` khi tạo đơn.
-- `HolidaySurchargeFareStrategy` đã bị xóa cùng docs liên quan (`ff6a835`): không còn chiến lược phụ thu lễ, không có `app.pricing.strategy`, không có resolver — tránh tài liệu nói có mà runtime không có. Test khóa hành vi: `PricingStrategySelectionIntegrationTest` (context chỉ 1 bean `TripFarePricingStrategy`, property lạ không đổi giá), `FarePricingStrategyTest`, `TripFarePricingStrategyTest`.
-- Thu tiền mặt (`DriverServiceImpl.collectPayment`) bắt buộc `collectedAmount == tickets.fare_amount` (D6, BR-17); lệch giá → 409, không ghi collection.
+- Giá mỗi vé bằng `trips.fare_amount` thông qua duy nhất `TripFarePricingStrategy` (`FarePricingStrategy.calculateSeatFare(trip, seat)` trả về `trip.getFareAmount()`), inject bằng `@Primary` vào `BookingServiceImpl` và lưu snapshot vào `tickets.fare_amount` khi tạo đơn.
+- Hệ thống áp dụng duy nhất chiến lược giá gốc này (không có lớp phụ thu ngày lễ hay biến cấu hình `app.pricing.strategy`). Hành vi được khóa bằng `PricingStrategySelectionIntegrationTest` (context chỉ có 1 bean `TripFarePricingStrategy`) và `FarePricingStrategyTest`.
+- Thu tiền mặt (`DriverServiceImpl.collectPayment`) bắt buộc `collectedAmount == tickets.fare_amount` (BR-17); lệch giá → `409 Conflict`, không ghi khoản thu.
 
 ## 5. Residual risk & tech debt
 
