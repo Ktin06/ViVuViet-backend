@@ -1,12 +1,10 @@
 package com.example.vivuviet.unit;
-
 import com.example.vivuviet.entity.booking.TripSeat;
 import com.example.vivuviet.entity.trip.Trip;
 import com.example.vivuviet.strategy.pricing.FarePricingStrategy;
 import com.example.vivuviet.strategy.pricing.TripFarePricingStrategy;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
