@@ -20,6 +20,7 @@ import com.example.vivuviet.repository.auth.UserRepository;
 import com.example.vivuviet.repository.company.CompanyMemberRepository;
 import com.example.vivuviet.repository.company.CompanyMemberRoleRepository;
 import com.example.vivuviet.security.JwtService;
+import com.example.vivuviet.security.LoginAttemptService;
 import com.example.vivuviet.service.auth.impl.AuthServiceImpl;
 import com.example.vivuviet.util.Enums.*;
 import com.example.vivuviet.util.NormalizationUtils;
@@ -53,6 +54,7 @@ class AuthServiceImplTest {
     @Mock private CompanyMemberRoleRepository companyMemberRoleRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
+    @Mock private LoginAttemptService loginAttemptService;
 
     @InjectMocks private AuthServiceImpl authService;
 
@@ -188,6 +190,63 @@ class AuthServiceImplTest {
                 .isInstanceOf(ApplicationException.class)
                 .extracting(e -> ((ApplicationException) e).getApplicationCode())
                 .isEqualTo(ApplicationCode.USER_DEACTIVATE);
+    }
+
+    @Test
+    void login_lockedByThrottle_throwsTooManyRequestsBeforeCheckingPassword() {
+        LoginRequest req = new LoginRequest();
+        req.setIdentifier("0912345678");
+        req.setPassword("Pass1234!");
+        String key = LoginAttemptService.key("0912345678", "10.0.0.1");
+        doThrow(ApplicationException.tooManyRequests("Đăng nhập sai quá nhiều lần"))
+                .when(loginAttemptService).checkAllowed(key);
+
+        assertThatThrownBy(() -> authService.login(req, "JUnit", "10.0.0.1"))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(e -> ((ApplicationException) e).getApplicationCode())
+                .isEqualTo(ApplicationCode.TOO_MANY_REQUESTS);
+        verify(userRepository, never()).findByPhone(anyString());
+        verify(loginAttemptService, never()).recordFailure(anyString());
+    }
+
+    @Test
+    void login_successful_resetsAttemptCounter() {
+        LoginRequest req = new LoginRequest();
+        req.setIdentifier("a@test.vn");
+        req.setPassword("Pass1234!");
+        String key = LoginAttemptService.key("a@test.vn", null);
+
+        when(userRepository.findByEmailIgnoreCase("a@test.vn")).thenReturn(Optional.of(activeUser));
+        when(passwordEncoder.matches("Pass1234!", "encoded-pw")).thenReturn(true);
+        when(companyMemberRepository.findActiveMembershipsWithCompany(
+                activeUser.getId(), CompanyMemberStatus.ACTIVE, BusCompanyStatus.ACTIVE))
+                .thenReturn(List.of());
+        when(jwtService.generateAccessToken(any(), any())).thenReturn("jwt-access");
+        when(jwtService.generateRefreshToken()).thenReturn("raw-refresh-token");
+        when(jwtService.getAccessTokenSeconds()).thenReturn(900L);
+        when(jwtService.getRefreshTokenDays()).thenReturn(14L);
+
+        authService.login(req, "JUnit");
+
+        verify(loginAttemptService).checkAllowed(key);
+        verify(loginAttemptService).reset(key);
+        verify(loginAttemptService, never()).recordFailure(anyString());
+    }
+
+    @Test
+    void login_wrongPassword_recordsFailureForIdentifierAndIp() {
+        LoginRequest req = new LoginRequest();
+        req.setIdentifier("0912345678");
+        req.setPassword("wrong");
+        String key = LoginAttemptService.key("0912345678", "10.0.0.2");
+        when(userRepository.findByPhone("0912345678")).thenReturn(Optional.of(activeUser));
+        when(passwordEncoder.matches("wrong", "encoded-pw")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(req, "JUnit", "10.0.0.2"))
+                .isInstanceOf(ApplicationException.class);
+
+        verify(loginAttemptService).recordFailure(key);
+        verify(loginAttemptService, never()).reset(anyString());
     }
 
     @Test

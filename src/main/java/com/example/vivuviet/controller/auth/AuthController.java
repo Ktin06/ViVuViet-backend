@@ -35,7 +35,19 @@ public class AuthController {
             @Valid @RequestBody BaseRequest<LoginRequest> request,
             HttpServletRequest httpRequest
     ) {
-        return BaseResponse.ok(authService.login(request.getWsRequest(), httpRequest.getHeader(HttpHeaders.USER_AGENT)));
+        return BaseResponse.ok(authService.login(
+                request.getWsRequest(), httpRequest.getHeader(HttpHeaders.USER_AGENT), resolveClientIp(httpRequest)));
+    }
+
+    private String resolveClientIp(HttpServletRequest httpRequest) {
+        String forwarded = httpRequest.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            String first = forwarded.split(",")[0].trim();
+            if (!first.isEmpty()) {
+                return first;
+            }
+        }
+        return httpRequest.getRemoteAddr();
     }
 
     @PostMapping("/refresh")

@@ -10,7 +10,8 @@ public enum ApplicationCode {
     USER_EXITS(3, "Dữ liệu đã tồn tại"),
     INPUT_INVALID(4, "Dữ liệu đầu vào không hợp lệ"),
     INVALID_PASSWORD(5, "Thông tin đăng nhập hoặc mật khẩu không đúng"),
-    INVALID_TOKEN(6, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn");
+    INVALID_TOKEN(6, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn"),
+    TOO_MANY_REQUESTS(7, "Quá nhiều yêu cầu, vui lòng thử lại sau");
 
     private final int code;
     private final String defaultMessage;

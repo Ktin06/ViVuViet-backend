@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -41,10 +42,15 @@ public class GlobalExceptionHandler {
     private static final Pattern SENSITIVE_PAIR = Pattern.compile(
             "(?i)(password|passwd|secret|token|authorization|bearer|phone|contactphone|email)\\s*[=:]\\s*[^,;\\s]+");
 
+    private static final String DEFAULT_RETRY_AFTER_SECONDS = "900";
+
     @ExceptionHandler(ApplicationException.class)
     public ResponseEntity<BaseResponse<Void>> handleApplicationException(ApplicationException ex) {
-        return ResponseEntity.status(ex.getHttpStatus())
-                .body(BaseResponse.error(ex.getApplicationCode(), ex.getMessage()));
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(ex.getHttpStatus());
+        if (ex.getHttpStatus() == HttpStatus.TOO_MANY_REQUESTS) {
+            builder.header(HttpHeaders.RETRY_AFTER, DEFAULT_RETRY_AFTER_SECONDS);
+        }
+        return builder.body(BaseResponse.error(ex.getApplicationCode(), ex.getMessage()));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -46,6 +46,29 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleApplicationException_tooManyRequests_returns429WithRetryAfter() {
+        ApplicationException ex = ApplicationException.tooManyRequests("Đăng nhập sai quá nhiều lần");
+
+        ResponseEntity<BaseResponse<Void>> res = handler.handleApplicationException(ex);
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(res.getHeaders().getFirst("Retry-After")).isEqualTo("900");
+        assertThat(res.getBody()).isNotNull();
+        assertThat(res.getBody().getCode()).isEqualTo(ApplicationCode.TOO_MANY_REQUESTS.getCode());
+        assertThat(res.getBody().getMessage()).contains("Đăng nhập sai quá nhiều lần");
+    }
+
+    @Test
+    void handleApplicationException_non429_hasNoRetryAfterHeader() {
+        ApplicationException ex = ApplicationException.badRequest("Sai dữ liệu");
+
+        ResponseEntity<BaseResponse<Void>> res = handler.handleApplicationException(ex);
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(res.getHeaders().getFirst("Retry-After")).isNull();
+    }
+
+    @Test
     void handleDataIntegrity_detectsActiveSeatUniqueConstraintViolation() {
         DataIntegrityViolationException ex = new DataIntegrityViolationException(
                 "duplicate key value violates unique constraint \"uk_tickets_active_seat\""
