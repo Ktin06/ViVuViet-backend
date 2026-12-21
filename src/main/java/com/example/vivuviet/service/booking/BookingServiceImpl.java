@@ -56,6 +56,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -63,6 +64,7 @@ import java.util.stream.Collectors;
 public class BookingServiceImpl implements BookingService {
 
     private static final int HOLD_MINUTES = 5;
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^\\+?[0-9]{9,15}$");
 
     private final BookingRepository bookingRepository;
     private final TicketRepository ticketRepository;
@@ -83,8 +85,8 @@ public class BookingServiceImpl implements BookingService {
         if (contactName == null) {
             throw ApplicationException.badRequest("Tên người liên hệ không được để trống");
         }
-        String contactPhone = NormalizationUtils.normalizePhone(request.getContactPhone());
-        if (contactPhone == null || !contactPhone.matches("^\\+?[0-9]{9,15}$")) {
+        String contactPhone = NormalizationUtils.trimToNull(request.getContactPhone());
+        if (contactPhone == null || !PHONE_PATTERN.matcher(contactPhone).matches()) {
             throw ApplicationException.badRequest("Số điện thoại liên hệ không hợp lệ");
         }
         String contactEmail = NormalizationUtils.normalizeEmail(request.getContactEmail());
@@ -104,11 +106,9 @@ public class BookingServiceImpl implements BookingService {
             if (NormalizationUtils.trimToNull(item.getDropoffAddress()) == null) {
                 throw ApplicationException.badRequest("Điểm trả không được để trống");
             }
-            if (item.getPassengerPhone() != null && !item.getPassengerPhone().isBlank()) {
-                String pPhone = NormalizationUtils.normalizePhone(item.getPassengerPhone());
-                if (pPhone == null || !pPhone.matches("^\\+?[0-9]{9,15}$")) {
-                    throw ApplicationException.badRequest("Số điện thoại hành khách không hợp lệ");
-                }
+            String pPhone = NormalizationUtils.trimToNull(item.getPassengerPhone());
+            if (pPhone != null && !PHONE_PATTERN.matcher(pPhone).matches()) {
+                throw ApplicationException.badRequest("Số điện thoại hành khách không hợp lệ");
             }
             if (!seatIds.add(item.getSeatId())) {
                 throw ApplicationException.badRequest("Không được chọn trùng ghế trong cùng một đơn đặt vé");
@@ -170,7 +170,7 @@ public class BookingServiceImpl implements BookingService {
                 ticket.setTripSeat(seat);
                 ticket.setTicketCode(generateUniqueTicketCode());
                 ticket.setPassengerName(item.getPassengerName().trim());
-                ticket.setPassengerPhone(NormalizationUtils.normalizePhone(item.getPassengerPhone()));
+                ticket.setPassengerPhone(NormalizationUtils.trimToNull(item.getPassengerPhone()));
                 ticket.setPickupAddress(item.getPickupAddress().trim());
                 ticket.setDropoffAddress(item.getDropoffAddress().trim());
                 ticket.setFareAmount(fare);
