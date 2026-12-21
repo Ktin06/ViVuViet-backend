@@ -40,10 +40,10 @@
 
 | Loại tài liệu | Phân hệ / Phạm vi | Đường dẫn |
 |---|---|---|
-| **Tổng hợp Ca kiểm thử & E2E** | Toàn hệ thống (38 suites / 209 `@Test`, v4) | [cases/functional-and-e2e.md](cases/functional-and-e2e.md) |
+| **Tổng hợp Ca kiểm thử & E2E** | Toàn hệ thống (cuối R5: 50 suite / 347 test; ảnh chụp R2: 38 suite / 209 `@Test`) | [cases/functional-and-e2e.md](cases/functional-and-e2e.md) |
 | **Đặc tả Test `FN-01`** | Xác thực, Phân quyền & Hồ sơ (`UC-01..03`) | [cases/fn-01-auth-profile.md](cases/fn-01-auth-profile.md) |
 | **Đặc tả Test `FN-02`** | Tìm kiếm Chuyến & Đặt vé Khách hàng (`UC-04..07`) | [cases/fn-02-search-booking.md](cases/fn-02-search-booking.md) |
 | **Đặc tả Test `FN-03`** | Tác nghiệp Tài xế (`UC-08..11`) | [cases/fn-03-driver-operations.md](cases/fn-03-driver-operations.md) |
 | **Đặc tả Test `FN-04`** | Quản trị & Điều hành Nhà xe (`UC-12..18`) | [cases/fn-04-company-admin.md](cases/fn-04-company-admin.md) |
-| **Báo cáo thực thi** | Kết quả Surefire 209/209 PASS (v4) & Live E2E | [report/execution-report.md](report/execution-report.md) |
+| **Báo cáo thực thi** | Kết quả Surefire 347/347 PASS (50 suite, cuối R5; R2: 209/209) & Live E2E | [report/execution-report.md](report/execution-report.md) |
 | **Báo cáo lỗi** | `BUG-001` – `BUG-025` (Fixed & Verified) | [report/bug-report.md](report/bug-report.md) |

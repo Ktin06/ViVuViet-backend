@@ -243,7 +243,7 @@ Tài liệu này tổ chức toàn bộ yêu cầu hệ thống **ViVuViet** the
 
 ### 4.1. Bảng Truy xuất Xuôi (`FN → UC → US → AC → BR → TC`)
 
-| FN | UC | US | AC (Happy Path / Edge Case) | BR (BS) | TC | Suite kiểm thử tự động (38 suites / 209 `@Test`) |
+| FN | UC | US | AC (Happy Path / Edge Case) | BR (BS) | TC | Suite kiểm thử tự động (50 suite / 347 test cuối R5; R2: 38 suite / 209 `@Test`) |
 |---|---|---|---|---|---|---|
 | `FN-01` | `UC-01` | `US-01.1` | `AC-01.1.1`, `AC-01.1.2`, `AC-01.1.3` | `BR-01`, `BR-02` | `TC-01.1.1..3` | `UT-01` (`NormalizationUtilsTest`), `UT-07` (`AuthServiceImplTest`), `E2E-01` (`AuthAndTripIntegrationTests`) |
 | `FN-01` | `UC-02` | `US-02.1`, `US-02.2` | `AC-02.1.1..3`, `AC-02.2.1..4` | `BR-01`, `BR-02`, `BR-03`, `BR-04` | `TC-02.1.1..3`, `TC-02.2.1..4` | `UT-02` (`JwtServiceTest`), `UT-07` (`AuthServiceImplTest`), `E2E-01`, `E2E-04` (`AuthRbacNegativeIntegrationTests`) |

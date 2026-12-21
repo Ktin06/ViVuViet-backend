@@ -40,7 +40,7 @@ Seed data (dữ liệu demo `DemoDataSeeder`) **bật mặc định ở mọi m�
 
 ## Bổ sung v4 (21/12/2026) — Regression test cho lỗi review
 
-Các lỗi dưới đây đã được sửa ở `2b847d8` (hoặc commit v4 tương ứng), nay có test tự động chạy trên `main` (38 suite / 209 `@Test`, 209/209 PASS):
+Các lỗi dưới đây đã được sửa ở `2b847d8` (hoặc commit v4 tương ứng), nay có test tự động chạy trên `main` (cuối R5: 50 suite / 347 test, 347/347 PASS; số dưới là ảnh chụp R2: 38 suite / 209 `@Test`):
 
 | Lỗi (`05-fix-toan-bo-loi-review.md`) | Mô tả | Test regression v4 |
 |---|---|---|
