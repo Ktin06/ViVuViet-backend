@@ -32,19 +32,19 @@ Tổng hợp các lỗi thực tế phát hiện trong quá trình kiểm thử 
 
 ---
 
-## Ghi chú cập nhật 2026-12-21 — Seed data không phải bug
+## Ghi chú cập nhật 21/12/2026 — Seed data mặc định
 
-Seed data (dữ liệu demo `DemoDataSeeder`) **bật mặc định ở mọi môi trường** (`app.seed.demo-data=${APP_SEED_DEMO_DATA:true}`, `matchIfMissing=true`, `compose.yaml` mặc định `true`) như `origin/main` là **thiết kế của dự án phục vụ demo, KHÔNG phải bug**. Phần "tắt demo data mặc định / chỉ bật ở profile dev (`application-dev.properties`)" từng được đưa vào cùng BUG-03 đã được khôi phục (commit `FIX-SEED`); BUG-03 chỉ còn phần JWT secret fail-fast ngoài `dev`/`test` + `compose.yaml` bắt buộc `AUTH_JWT_SECRET` (đã fixed). Seeder vẫn `@Profile("!test")` và test vẫn đặt `app.seed.demo-data=false` trong `application-test.properties` / `application-testcontainers.properties`.
+Seed data (dữ liệu demo `DemoDataSeeder`) **bật mặc định ở mọi môi trường** (`app.seed.demo-data=${APP_SEED_DEMO_DATA:true}`, `matchIfMissing=true`, `compose.yaml` mặc định `true`) như `origin/main` là **thiết kế của dự án phục vụ demo, không phải bug**. Phần cấu hình tắt demo data mặc định từng được đưa vào cùng `BUG-03` đã được khôi phục; `BUG-03` chỉ còn phần JWT secret fail-fast ngoài `dev`/`test` + `compose.yaml` bắt buộc `AUTH_JWT_SECRET` (đã xử lý và khóa bằng test). Seeder vẫn gắn `@Profile("!test")` và cấu hình test đặt `app.seed.demo-data=false` trong `application-test.properties` / `application-testcontainers.properties`.
 
 ---
 
-## Bổ sung v4 (21/12/2026) — Regression test cho lỗi review
+## Bổ sung V4 (21/12/2026) — Regression test cho đợt rà soát kỹ thuật
 
-Các lỗi dưới đây đã được sửa ở `2b847d8` (hoặc commit v4 tương ứng), nay có test tự động chạy trên `main` (cuối R5: 50 suite / 347 test, 347/347 PASS; số dưới là ảnh chụp R2: 38 suite / 209 `@Test`):
+Các lỗi dưới đây đã được xử lý và có test tự động chạy xanh trên `main` (**54 file / 50 suite Surefire / 347 lượt thực thi, `100%` PASS** — tăng từ mốc trước V4: `27` suite / `141` `@Test`):
 
-| Lỗi (`05-fix-toan-bo-loi-review.md`) | Mô tả | Test regression v4 |
+| Hạng mục (`F-*`) | Mô tả | Test regression V4 |
 |---|---|---|
-| **F-02** (BUG-02) | Trùng lịch xe/tài xế khi gán/publish/đổi giờ | `TripAssignmentOverlapIntegrationTests` (9 ca), `TripPublishConflictIntegrationTests` (1 ca: 2 thread publish DRAFT trùng giờ → 1 success, 1 `409`) |
-| **F-05** (BUG-05) | Hủy sau đón/hoàn thành; xác nhận sau xuất bến | `BookingHoldConfirmIntegrationTests` (11 ca), `BookingExpiryPolicyIntegrationTests` (5 ca) |
-| **F-16/F-24/F-35** | 5 AC RTM ghi PASS nhưng thiếu test (`AC-14.1.2`, `AC-06.2.2`, `AC-10.1.3`, `AC-07.1.2`, `AC-06.1.2`) | Đã có test thật: `TripAssignmentOverlapIntegrationTests`, `TripDepartureRulesIntegrationTests`, `BookingHoldConfirmIntegrationTests`, `PostgresConcurrencyIntegrationTest`, `PostgresSchemaIntegrationTest` — RTM mục 4.3 |
-| **F-12** (F-21/F-30) | Chưa test PostgreSQL thật (unique index, 5 trigger, concurrency) | `PostgresSchemaIntegrationTest` (4), `PostgresTriggerIntegrationTest` (7), `PostgresConcurrencyIntegrationTest` (1) trên Testcontainers `postgres:16-alpine` — 12/12 PASS |
+| **F-02** (`BUG-019`, `BUG-020`) | Trùng lịch xe/tài xế khi gán/publish/đổi giờ | `TripAssignmentOverlapIntegrationTests` (`9` ca), `TripPublishConflictIntegrationTests` (`1` ca: `2` thread publish `DRAFT` trùng giờ → `1` thành công, `1` trả `409`) |
+| **F-05** (`BUG-013`, `BUG-014`, `BUG-025`) | Hủy sau đón/hoàn thành; xác nhận sau xuất bến hoặc quá hạn | `BookingHoldConfirmIntegrationTests` (`11` ca), `BookingExpiryPolicyIntegrationTests` (`5` ca), `BookingCancelEdgeIntegrationTests` (`11` ca) |
+| **F-16 / F-24 / F-35** | `5` AC trên RTM trước đây kiểm thử thủ công (`AC-14.1.2`, `AC-06.2.2`, `AC-10.1.3`, `AC-07.1.2`, `AC-06.1.2`) | `TripAssignmentOverlapIntegrationTests`, `TripDepartureRulesIntegrationTests`, `BookingHoldConfirmIntegrationTests`, `PostgresConcurrencyIntegrationTest`, `PostgresSchemaIntegrationTest` — RTM §4.3 |
+| **F-12** (`F-21`, `F-30`) | Kiểm chứng PostgreSQL 16 thật (unique index, 5 trigger V7, concurrency đặt ghế & thu tiền) | `PostgresSchemaIntegrationTest` (`4`), `PostgresTriggerIntegrationTest` (`7`), `PostgresConcurrencyIntegrationTest` (`1`), `PaymentCollectionConcurrencyTests` (`4`) trên Testcontainers `postgres:16-alpine` — **16/16 PASS (`0` skip)** |
