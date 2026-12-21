@@ -116,7 +116,8 @@ public class GlobalExceptionHandler {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Một hoặc nhiều ghế đã có người giữ hoặc đặt"));
         }
-        if (msg.contains("contact_phone") || msg.contains("passenger_phone") || msg.contains("ck_users_phone")) {
+        if (msg.contains("contact_phone") || msg.contains("passenger_phone")
+                || msg.contains("uk_users_phone") || msg.contains("ck_users_phone")) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(BaseResponse.error(ApplicationCode.INPUT_INVALID, "Số điện thoại không hợp lệ"));
         }
