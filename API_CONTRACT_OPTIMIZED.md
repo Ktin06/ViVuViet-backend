@@ -16,7 +16,7 @@ Cả 2 repo Frontend (`ViVuViet-frontend-user` và `ViVuViet-frontend-admin`) đ
   ```json
   { "code": 0, "message": "SUCCESS", "wsResponse": { ... } }
   ```
-  - `code = 0`: Thành công (`SUCCESS`); `1`: Lỗi chung; `2`: Tài khoản bị khóa; `3`: Đã tồn tại; `4`: Dữ liệu không hợp lệ; `5`: Sai mật khẩu; `6`: Token không hợp lệ/hết hạn; `7`: Quá nhiều yêu cầu (`TOO_MANY_REQUESTS` — HTTP `429` khi đăng nhập sai quá ngưỡng, kèm header `Retry-After`).
+  - `code = 0`: Thành công (`SUCCESS`); `1`: Lỗi chung; `2`: Tài khoản bị khóa; `3`: Đã tồn tại; `4`: Dữ liệu không hợp lệ; `5`: Sai mật khẩu; `6`: Token không hợp lệ/hết hạn; `7`: Quá nhiều yêu cầu (`TOO_MANY_REQUESTS` — HTTP `429` khi đăng nhập sai quá ngưỡng, kèm header `Retry-After`). **Lỗi HTTP (v4):** `400` dữ liệu vào sai/rỗng (`@Valid`, `@Pattern` SĐT, thiếu query param bắt buộc, body hủy thiếu/`{}`/blank) · `404` không tìm thấy (hoặc không thuộc sở hữu) · `405` sai method · `415` sai Content-Type · `406` không chấp nhận được · `429` đăng nhập sai quá ngưỡng (code 7, `Retry-After: 900`) · `500` lỗi hệ thống (body `BaseResponse` chung, không lộ chi tiết). Mọi response 5xx có header `X-Request-Id` (echo từ client nếu gửi, ngược lại tự sinh) để đối chiếu log ERROR đã sanitize.
 - **Giới hạn đăng nhập sai (`POST /auth/login`, F-14):** mỗi cặp `identifier` (không phân biệt hoa thường) + IP client (`X-Forwarded-For` phần đầu, nếu không có dùng `remoteAddr`) được sai tối đa **5 lần trong 15 phút** (`app.auth.login.max-failed`, `app.auth.login.lock-minutes`); đủ ngưỡng → khóa **15 phút**, mọi yêu cầu tiếp theo (kể cả đúng mật khẩu) trả `429` với body `BaseResponse` `code = 7` và header `Retry-After: 900`. Đăng nhập thành công reset bộ đếm. Gọi `/auth/register`, `/auth/refresh` không bị đếm.
 - **Phân trang chuẩn (`PageResponse<T>`):**
   `{ content: T[], page: number (từ 0), size: number, totalElements: number, totalPages: number, first: boolean, last: boolean }`
@@ -133,7 +133,7 @@ Test minh chứng: `PublicTripResponseSecurityTest` (BE-P08 — F-08, F-22, TC-S
    - *(Vẫn giữ `GET /trips/{tripId}/seats` cho nút làm mới trạng thái ghế nhẹ nếu cần.)*
 2. **`POST /me/bookings`** *(Tạo đơn giữ chỗ 5 phút)*
    - **Request:**
-     - `tripId`, `contactName`, `contactPhone`, `contactEmail?`
+     - `tripId`, `contactName`, `contactPhone`, `contactEmail?` — **Validate SĐT (v4, BUG-10):** `contactPhone` (bắt buộc) và `passengerPhone` (nếu có) phải khớp `@Pattern ^\+?[0-9]{9,15}$` sau trim; sai → `400` `INPUT_INVALID` message "Số điện thoại không hợp lệ" (field error từ `@Valid`), KHÔNG còn `409` trùng ghế; `contactName` rỗng/body thiếu → `400`; trùng ghế trong cùng đơn hoặc ghế chuyến khác → `400`
      - `passengers[]`: `{ passengerName, passengerPhone?, pickupAddress, dropoffAddress, seatId }`
    - **Response (`BookingResponse`):**
      - `id`, `tripId`, `bookingCode`, `contactName`, `contactPhone`, `contactEmail`, `status`, `holdExpiresAt`
@@ -346,7 +346,7 @@ Test minh chứng: `PublicTripResponseSecurityTest` (BE-P08 — F-08, F-22, TC-S
 2. **Thao tác vận hành (1 API / thao tác):**
    - `PATCH /me/driver-trips/{tripId}/status` — Request: `{ status: "IN_PROGRESS" | "COMPLETED", actualAt? }`
    - `PATCH /me/driver-trips/{tripId}/passengers/{ticketId}/status` — Request: `{ status: "PICKED_UP" | "DROPPED_OFF" | "NO_SHOW" }` → Response: `{ id, ticketCode, status, passengerTripStatus }`
-   - `POST /me/driver-trips/{tripId}/passengers/{ticketId}/collect-payment` — Request: `{ collectedAmount }` → Response: `DriverCollectPaymentResponse` (ghi vào bảng `ticket_collections`)
+   - `POST /me/driver-trips/{tripId}/passengers/{ticketId}/collect-payment` — Request: `{ collectedAmount }` → Response: `DriverCollectPaymentResponse` (ghi vào bảng `ticket_collections`). **Quy tắc D6 (v4, BR-17):** `collectedAmount` **bắt buộc bằng `tickets.fare_amount`**; lệch giá → `409` (không tạo collection); gọi lại đúng số tiền đã thu → `200` idempotent (trả collection cũ); khoá bản ghi `PESSIMISTIC_WRITE` khi thu; `0`/số âm → `400` validation; không có bảng refund — hoàn tiền thủ công (BR-12).
    - `POST /me/driver-trips/{tripId}/incidents` — Request: `{ type, description }` → Response: `{ id, tripId, type, description, status, openedAt }`
      - **Lưu ý đồng bộ Enum sự cố:** FE Tài xế (`ViVuViet-frontend-driver`) đang gửi `type ∈ { VEHICLE_BREAKDOWN, TRAFFIC, PASSENGER_NO_SHOW, OTHER }`, trong khi Admin FE nhận `{ VEHICLE_BREAKDOWN, ACCIDENT, TRAFFIC, PASSENGER, HEALTH, OTHER }` → Backend mới cần **hỗ trợ cả `PASSENGER_NO_SHOW`** (hoặc thống nhất chung giữa 2 FE).
 
