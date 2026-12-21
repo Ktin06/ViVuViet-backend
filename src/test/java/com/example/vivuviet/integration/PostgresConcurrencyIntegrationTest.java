@@ -1,5 +1,4 @@
 package com.example.vivuviet.integration;
-
 import com.example.vivuviet.dto.request.booking.CreateBookingRequest;
 import com.example.vivuviet.dto.response.booking.BookingResponse;
 import com.example.vivuviet.entity.auth.UserAccount;
@@ -18,7 +17,6 @@ import com.example.vivuviet.util.Enums.TripStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -29,19 +27,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.assertj.core.api.Assertions.assertThat;
-
-/**
- * BE-P03 (F-12, F-30, AC-06.1.2): 10 request đồng thời giữ đúng 1 ghế trên
- * PostgreSQL 16 thật - khóa bi quan + partial unique index chỉ cho 1 thành công,
- * 9 request còn lại nhận 409 (ApplicationException), không có 500.
- */
 class PostgresConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
-
     @Autowired private BookingService bookingService;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     @Test
     void tenConcurrentBookingRequestsForOneSeat_exactlyOneSucceeds() throws Exception {
         BusCompany company = saveCompany("Concurrency Bus");
@@ -58,14 +47,12 @@ class PostgresConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest
         assignDriver(trip, driver, admin);
         List<TripSeat> seats = snapshotSeats(trip, vehicle, "D1", "D2", "D3", "D4");
         TripSeat targetSeat = seats.get(0);
-
         int threads = 10;
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger success = new AtomicInteger();
         AtomicInteger conflict = new AtomicInteger();
         List<Throwable> unexpected = java.util.Collections.synchronizedList(new ArrayList<>());
-
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         try {
             List<Future<?>> futures = new ArrayList<>();
@@ -94,7 +81,6 @@ class PostgresConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest
         } finally {
             pool.shutdownNow();
         }
-
         unexpected.forEach(Throwable::printStackTrace);
         assertThat(unexpected).isEmpty();
         assertThat(success.get()).isEqualTo(1);
@@ -107,7 +93,6 @@ class PostgresConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest
                 "select count(*) from bookings where trip_id = ?", Integer.class, trip.getId());
         assertThat(totalBookings).isEqualTo(1);
     }
-
     private CreateBookingRequest request(Trip trip, TripSeat seat) {
         CreateBookingRequest request = new CreateBookingRequest();
         request.setTripId(trip.getId());

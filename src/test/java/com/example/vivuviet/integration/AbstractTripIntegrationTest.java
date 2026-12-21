@@ -1,5 +1,4 @@
 package com.example.vivuviet.integration;
-
 import com.example.vivuviet.entity.auth.UserAccount;
 import com.example.vivuviet.entity.company.*;
 import com.example.vivuviet.entity.route.*;
@@ -15,15 +14,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
-
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.UUID;
-
 @SpringBootTest
 @ActiveProfiles("test")
 abstract class AbstractTripIntegrationTest {
-
     @Autowired protected PasswordEncoder passwordEncoder;
     @Autowired protected UserRepository userRepository;
     @Autowired protected BusCompanyRepository busCompanyRepository;
@@ -38,11 +34,9 @@ abstract class AbstractTripIntegrationTest {
     @Autowired protected TripRepository tripRepository;
     @Autowired protected TripVehicleAssignmentRepository vehicleAssignmentRepository;
     @Autowired protected TripDriverAssignmentRepository driverAssignmentRepository;
-
     protected String unique() {
         return UUID.randomUUID().toString().substring(0, 8);
     }
-
     protected UserAccount saveUser(String name) {
         UserAccount user = new UserAccount();
         user.setFullName(name);
