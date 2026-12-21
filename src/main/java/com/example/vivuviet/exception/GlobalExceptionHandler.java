@@ -1,7 +1,12 @@
 package com.example.vivuviet.exception;
 
 import com.example.vivuviet.dto.response.BaseResponse;
+import com.example.vivuviet.security.RequestCorrelationFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,10 +31,15 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final Pattern SENSITIVE_PAIR = Pattern.compile(
+            "(?i)(password|passwd|secret|token|authorization|bearer|phone|contactphone|email)\\s*[=:]\\s*[^,;\\s]+");
 
     @ExceptionHandler(ApplicationException.class)
     public ResponseEntity<BaseResponse<Void>> handleApplicationException(ApplicationException ex) {
@@ -121,15 +131,29 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<BaseResponse<Void>> handleUnhandled(Exception ex) {
+    public ResponseEntity<BaseResponse<Void>> handleUnhandled(Exception ex, HttpServletRequest request) {
         if (ex instanceof ErrorResponse err && err.getStatusCode().is4xxClientError()) {
             ApplicationCode code = err.getStatusCode().value() == 400
                     ? ApplicationCode.INPUT_INVALID
                     : ApplicationCode.UNKNOWN_ERROR;
+            log.debug("Client error status={} requestId={} method={} path={} type={}",
+                    err.getStatusCode().value(), MDC.get(RequestCorrelationFilter.MDC_KEY),
+                    request.getMethod(), request.getRequestURI(), ex.getClass().getName());
             return ResponseEntity.status(err.getStatusCode())
                     .body(BaseResponse.error(code, "Yêu cầu không hợp lệ"));
         }
+        log.error("Unhandled error requestId={} method={} path={} type={} msg={}",
+                MDC.get(RequestCorrelationFilter.MDC_KEY),
+                request.getMethod(), request.getRequestURI(),
+                ex.getClass().getName(), sanitize(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Đã xảy ra lỗi hệ thống"));
+    }
+
+    public static String sanitize(String message) {
+        if (message == null || message.isBlank()) {
+            return "";
+        }
+        return SENSITIVE_PAIR.matcher(message).replaceAll("$1=***");
     }
 }
