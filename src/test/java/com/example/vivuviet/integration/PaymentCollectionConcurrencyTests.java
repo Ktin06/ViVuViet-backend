@@ -1,5 +1,4 @@
 package com.example.vivuviet.integration;
-
 import com.example.vivuviet.dto.request.driver.CollectPaymentRequest;
 import com.example.vivuviet.dto.response.booking.TicketResponse;
 import com.example.vivuviet.entity.auth.UserAccount;
@@ -24,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -37,25 +35,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-/**
- * BE-P11 (F-29, F-41, TC-VAL-05, quyết định D6) trên PostgreSQL 16 thật (Testcontainers):
- * 1) Hai request đồng thời thu đúng giá 1 vé → 1 insert + 1 idempotent, cả 2 thành công, không 500,
- *    không tạo 2 collection (khóa PESSIMISTIC_WRITE trên Ticket).
- * 2) Thu lệch giá / thu lại khác tiền / vé chưa xác nhận → 409, không tạo collection.
- */
 class PaymentCollectionConcurrencyTests extends AbstractPostgresIntegrationTest {
-
     @Autowired private DriverService driverService;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private UserAccount driverUser;
     private Trip trip;
     private long fare;
-
     @BeforeEach
     void setUp() {
         BusCompany company = saveCompany("P11 Concurrency");
@@ -73,14 +60,12 @@ class PaymentCollectionConcurrencyTests extends AbstractPostgresIntegrationTest 
         snapshotSeats(trip, vehicle, "C1", "C2", "C3", "C4");
         fare = trip.getFareAmount();
     }
-
     private TripSeat seatForCode(String code) {
         return tripSeatRepository.findAll().stream()
                 .filter(s -> s.getTrip().getId().equals(trip.getId()) && s.getSeatCode().equals(code))
                 .findFirst()
                 .orElseThrow();
     }
-
     private Ticket createTicket(String seatCode, TicketStatus status) {
         UserAccount customer = saveUser("Khách P11");
         BookingStatus bookingStatus = status == TicketStatus.CONFIRMED ? BookingStatus.CONFIRMED : BookingStatus.HOLDING;
@@ -88,30 +73,25 @@ class PaymentCollectionConcurrencyTests extends AbstractPostgresIntegrationTest 
                 OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(5));
         return saveTicket(booking, seatForCode(seatCode), status, fare);
     }
-
     private CollectPaymentRequest request(long amount) {
         CollectPaymentRequest req = new CollectPaymentRequest();
         req.setCollectedAmount(amount);
         return req;
     }
-
     private int countCollections(UUID ticketId) {
         Integer count = jdbcTemplate.queryForObject(
                 "select count(*) from ticket_collections where ticket_id = ?", Integer.class, ticketId);
         return count == null ? 0 : count;
     }
-
     @Test
     void twoConcurrentCollectRequestsSameFare_bothSucceedAndOnlyOneRowInserted() throws Exception {
         Ticket ticket = createTicket("C1", TicketStatus.CONFIRMED);
-
         int threads = 2;
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger success = new AtomicInteger();
         List<TicketResponse> responses = Collections.synchronizedList(new ArrayList<>());
         List<Throwable> unexpected = Collections.synchronizedList(new ArrayList<>());
-
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         try {
             List<Future<?>> futures = new ArrayList<>();
@@ -140,7 +120,6 @@ class PaymentCollectionConcurrencyTests extends AbstractPostgresIntegrationTest 
         } finally {
             pool.shutdownNow();
         }
-
         unexpected.forEach(Throwable::printStackTrace);
         assertThat(unexpected).isEmpty();
         assertThat(success.get()).isEqualTo(2);
@@ -151,37 +130,30 @@ class PaymentCollectionConcurrencyTests extends AbstractPostgresIntegrationTest 
         });
         assertThat(countCollections(ticket.getId())).isEqualTo(1);
     }
-
     @Test
     void collectPayment_amountBelowFare_throwsConflictAndInsertsNoCollection() {
         Ticket ticket = createTicket("C2", TicketStatus.CONFIRMED);
-
         assertThatThrownBy(() -> driverService.collectPayment(
                 driverUser, trip.getId(), ticket.getId(), request(1_000L)))
                 .isInstanceOf(ApplicationException.class)
                 .hasMessageContaining("Số tiền thu phải bằng giá vé " + fare + "đ");
         assertThat(countCollections(ticket.getId())).isZero();
     }
-
     @Test
     void collectPayment_repeatSameFare_isIdempotentAndDifferentAmountConflicts() {
         Ticket ticket = createTicket("C3", TicketStatus.CONFIRMED);
-
         TicketResponse first = driverService.collectPayment(driverUser, trip.getId(), ticket.getId(), request(fare));
         TicketResponse second = driverService.collectPayment(driverUser, trip.getId(), ticket.getId(), request(fare));
         assertThat(second.getCollectedAt()).isEqualTo(first.getCollectedAt());
         assertThat(countCollections(ticket.getId())).isEqualTo(1);
-
         assertThatThrownBy(() -> driverService.collectPayment(
                 driverUser, trip.getId(), ticket.getId(), request(fare - 1_000L)))
                 .isInstanceOf(ApplicationException.class);
         assertThat(countCollections(ticket.getId())).isEqualTo(1);
     }
-
     @Test
     void collectPayment_nonConfirmedTicket_throwsConflict() {
         Ticket holding = createTicket("C4", TicketStatus.HOLDING);
-
         assertThatThrownBy(() -> driverService.collectPayment(
                 driverUser, trip.getId(), holding.getId(), request(fare)))
                 .isInstanceOf(ApplicationException.class);
