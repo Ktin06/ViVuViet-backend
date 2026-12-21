@@ -1,5 +1,4 @@
 package com.example.vivuviet.integration;
-
 import com.example.vivuviet.entity.auth.UserAccount;
 import com.example.vivuviet.entity.booking.Booking;
 import com.example.vivuviet.entity.booking.Ticket;
@@ -42,28 +41,19 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-
-/**
- * Shared MockMvc fixture for BE-P08/BE-P09/BE-P10 integration tests on the H2 test profile.
- * Each test gets isolated data: company, admin, driver, route, vehicle (4 seats) and helpers to
- * create trips, seats and bookings.
- */
 @SpringBootTest
 @ActiveProfiles("test")
 abstract class AbstractAnhApiIntegrationTest {
-
     @Autowired protected WebApplicationContext wac;
     @Autowired @Qualifier("springSecurityFilterChain") protected Filter springSecurityFilterChain;
     @Autowired protected ObjectMapper objectMapper;
@@ -88,7 +78,6 @@ abstract class AbstractAnhApiIntegrationTest {
     @Autowired protected com.example.vivuviet.repository.booking.TicketCollectionRepository ticketCollectionRepository;
     @Autowired protected com.example.vivuviet.service.trip.TripService tripService;
     @Autowired protected com.example.vivuviet.service.booking.BookingService bookingService;
-
     protected MockMvc mockMvc;
     protected String unique;
     protected BusCompany company;
@@ -99,23 +88,19 @@ abstract class AbstractAnhApiIntegrationTest {
     protected DriverProfile driverProfile;
     protected UserAccount driverUser;
     protected Trip publishedTrip;
-
     @BeforeEach
     void baseSetUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(wac).addFilters(springSecurityFilterChain).build();
         unique = UUID.randomUUID().toString().substring(0, 8);
-
         company = new BusCompany();
         company.setName("Anh API Bus " + unique);
         company.setSlug("anh-api-" + unique);
         company.setTimezone("Asia/Ho_Chi_Minh");
         company.setStatus(BusCompanyStatus.ACTIVE);
         company = busCompanyRepository.saveAndFlush(company);
-
         admin = saveUser("Admin Anh API " + unique);
         addMember(company, admin, CompanyMemberRoleType.COMPANY_ADMIN);
         adminToken = jwtService().generateAccessToken(admin.getId(), List.of("COMPANY_ADMIN:" + company.getId()));
-
         driverUser = saveUser("Driver Anh API " + unique);
         addMember(company, driverUser, CompanyMemberRoleType.DRIVER);
         driverProfile = new DriverProfile();
@@ -127,7 +112,6 @@ abstract class AbstractAnhApiIntegrationTest {
         driverProfile.setLicenseExpiresOn(java.time.LocalDate.now().plusYears(2));
         driverProfile.setStatus(DriverProfileStatus.ACTIVE);
         driverProfile = driverProfileRepository.saveAndFlush(driverProfile);
-
         vehicle = saveVehicle(company, "A1", "A2", "A3", "A4");
         route = saveRoute(company);
         publishedTrip = newTrip("PUB-" + unique, OffsetDateTime.now(ZoneOffset.UTC).plusDays(3),
@@ -136,11 +120,9 @@ abstract class AbstractAnhApiIntegrationTest {
         assignDriverRaw(publishedTrip, driverProfile);
         snapshotSeats(publishedTrip, "A1", "A2", "A3", "A4");
     }
-
     protected com.example.vivuviet.security.JwtService jwtService() {
         return jwtServiceProvider.getObject();
     }
-
     protected UserAccount saveUser(String fullName) {
         UserAccount user = new UserAccount();
         user.setFullName(fullName);
@@ -150,19 +132,15 @@ abstract class AbstractAnhApiIntegrationTest {
         user.setAccountStatus(UserAccountStatus.ACTIVE);
         return userRepository.saveAndFlush(user);
     }
-
     private static final java.util.concurrent.atomic.AtomicInteger SEQ = new java.util.concurrent.atomic.AtomicInteger(0);
-
     protected String phoneDigits() {
         int seq = SEQ.incrementAndGet();
         long millis = System.currentTimeMillis() % 100_000L;
         return String.format("%05d%02d", millis, seq % 100);
     }
-
     protected String customerTokenFor(UserAccount user) {
         return jwtService().generateAccessToken(user.getId(), List.of());
     }
-
     protected void addMember(BusCompany targetCompany, UserAccount user, CompanyMemberRoleType role) {
         var member = new com.example.vivuviet.entity.company.CompanyMember();
         member.setCompany(targetCompany);
@@ -173,7 +151,6 @@ abstract class AbstractAnhApiIntegrationTest {
         companyMemberRoleRepository.saveAndFlush(
                 new com.example.vivuviet.entity.company.CompanyMemberRole(member, role));
     }
-
     protected Vehicle saveVehicle(BusCompany targetCompany, String... seatCodes) {
         Vehicle v = new Vehicle();
         v.setCompany(targetCompany);
@@ -197,7 +174,6 @@ abstract class AbstractAnhApiIntegrationTest {
         }
         return v;
     }
-
     protected Route saveRoute(BusCompany targetCompany) {
         Area origin = area("Hà Nội");
         Area dest = area("Hải Phòng");
@@ -213,7 +189,6 @@ abstract class AbstractAnhApiIntegrationTest {
         r.setStatus(RouteStatus.ACTIVE);
         return routeRepository.saveAndFlush(r);
     }
-
     protected Area area(String name) {
         Area area = new Area();
         area.setCode("AA-" + UUID.randomUUID().toString().substring(0, 8));
@@ -222,7 +197,6 @@ abstract class AbstractAnhApiIntegrationTest {
         area.setStatus(AreaStatus.ACTIVE);
         return areaRepository.saveAndFlush(area);
     }
-
     protected Trip newTrip(String code, OffsetDateTime departureAt, TripStatus status, TripSalesStatus salesStatus) {
         Trip trip = new Trip();
         trip.setRoute(route);
@@ -237,7 +211,6 @@ abstract class AbstractAnhApiIntegrationTest {
         trip.setSalesStatus(salesStatus);
         return tripRepository.saveAndFlush(trip);
     }
-
     protected void assignVehicleRaw(Trip trip, Vehicle v) {
         var a = new TripVehicleAssignment();
         a.setTrip(trip);
@@ -247,7 +220,6 @@ abstract class AbstractAnhApiIntegrationTest {
         a.setAssignedAt(OffsetDateTime.now(ZoneOffset.UTC));
         tripVehicleAssignmentRepository.saveAndFlush(a);
     }
-
     protected void assignDriverRaw(Trip trip, DriverProfile driver) {
         var a = new TripDriverAssignment();
         a.setTrip(trip);
@@ -258,7 +230,6 @@ abstract class AbstractAnhApiIntegrationTest {
         a.setAssignedAt(OffsetDateTime.now(ZoneOffset.UTC));
         tripDriverAssignmentRepository.saveAndFlush(a);
     }
-
     protected java.util.List<TripSeat> snapshotSeats(Trip trip, String... seatCodes) {
         List<TripSeat> seats = new ArrayList<>();
         int row = 1;
@@ -272,14 +243,12 @@ abstract class AbstractAnhApiIntegrationTest {
         }
         return seats;
     }
-
     protected TripSeat seatOf(Trip trip, String seatCode) {
         return tripSeatRepository.findAllByTripIdOrderByRowNoAscColumnNoAsc(trip.getId()).stream()
                 .filter(s -> s.getSeatCode().equals(seatCode))
                 .findFirst()
                 .orElseThrow();
     }
-
     protected Booking saveBookingEntity(Trip trip, UserAccount customer, BookingStatus status) {
         Booking booking = new Booking();
         booking.setTrip(trip);
@@ -291,7 +260,6 @@ abstract class AbstractAnhApiIntegrationTest {
         booking.setHoldExpiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(5));
         return bookingRepository.saveAndFlush(booking);
     }
-
     protected Ticket saveTicketEntity(Booking booking, TripSeat seat, TicketStatus status, long fare) {
         Ticket ticket = new Ticket();
         ticket.setBooking(booking);
@@ -305,7 +273,6 @@ abstract class AbstractAnhApiIntegrationTest {
         ticket.setPassengerTripStatus(PassengerTripStatus.WAITING_PICKUP);
         return ticketRepository.saveAndFlush(ticket);
     }
-
     protected com.example.vivuviet.entity.booking.TicketCollection saveCollection(Ticket ticket, long amount) {
         var collection = new com.example.vivuviet.entity.booking.TicketCollection();
         collection.setTicket(ticket);
@@ -314,7 +281,6 @@ abstract class AbstractAnhApiIntegrationTest {
         collection.setCollectedBy(admin);
         return ticketCollectionRepository.saveAndFlush(collection);
     }
-
     protected JsonNode getJson(String url, String token) throws Exception {
         MvcResult res = mockMvc.perform(get(url)
                         .header("Authorization", "Bearer " + token))
@@ -322,14 +288,12 @@ abstract class AbstractAnhApiIntegrationTest {
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString());
     }
-
     protected JsonNode getPublicJson(String url) throws Exception {
         MvcResult res = mockMvc.perform(get(url))
                 .andExpect(status().isOk())
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString());
     }
-
     protected MvcResult postJson(String url, String token, String body) throws Exception {
         return mockMvc.perform(post(url)
                         .header("Authorization", "Bearer " + token)
@@ -337,7 +301,6 @@ abstract class AbstractAnhApiIntegrationTest {
                         .content(body))
                 .andReturn();
     }
-
     protected String bookingBody(Trip trip, TripSeat... seats) {
         StringBuilder passengers = new StringBuilder();
         for (int i = 0; i < seats.length; i++) {
@@ -350,22 +313,18 @@ abstract class AbstractAnhApiIntegrationTest {
                 {"wsRequest":{"tripId":"%s","contactName":"Khách Anh API","contactPhone":"0912345678","passengers":[%s]}}
                 """.formatted(trip.getId(), passengers);
     }
-
     protected String createBookingViaHttp(Trip trip, String customerToken, TripSeat... seats) throws Exception {
         MvcResult res = postJson("/me/bookings", customerToken, bookingBody(trip, seats));
         assertThat(res.getResponse().getStatus()).as(res.getResponse().getContentAsString()).isEqualTo(200);
         return objectMapper.readTree(res.getResponse().getContentAsString())
                 .path("wsResponse").path("id").asText();
     }
-
     protected void confirmViaHttp(String bookingId, String customerToken) throws Exception {
         MvcResult res = mockMvc.perform(post("/me/bookings/" + bookingId + "/confirm")
                         .header("Authorization", "Bearer " + customerToken))
                 .andReturn();
         assertThat(res.getResponse().getStatus()).isEqualTo(200);
     }
-
-    /** Recursively collects keys present in a JSON tree. */
     protected void collectKeys(JsonNode node, java.util.Set<String> keys) {
         if (node.isObject()) {
             node.properties().forEach(e -> {
@@ -376,12 +335,9 @@ abstract class AbstractAnhApiIntegrationTest {
             node.forEach(child -> collectKeys(child, keys));
         }
     }
-
-    /** Checks whether a key appears anywhere in a JSON tree. */
     protected boolean hasKey(JsonNode node, String key) {
         java.util.Set<String> keys = new java.util.HashSet<>();
         collectKeys(node, keys);
         return keys.contains(key);
     }
-
 }
