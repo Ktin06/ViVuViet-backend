@@ -150,11 +150,111 @@ class RevenueServiceImplTest {
 
         assertThat(res.getReport().getAnalytics().getCollectedRevenue()).isEqualTo(220_000L);
         assertThat(res.getReport().getAnalytics().getCollectedTickets()).isEqualTo(1L);
+        assertThat(res.getReport().getAnalytics().getCancelledCollectedRevenue()).isEqualTo(220_000L);
+        assertThat(res.getReport().getAnalytics().getCancelledCollectedTickets()).isEqualTo(1L);
         assertThat(res.getReconciliation().getTotals().getExpectedRevenue()).isEqualTo(0L);
         assertThat(res.getReconciliation().getTotals().getCollectedRevenue()).isEqualTo(220_000L);
         assertThat(res.getReconciliation().getTotals().getDifference()).isEqualTo(220_000L);
         assertThat(res.getReconciliation().getMismatchedTrips()).isEqualTo(1L);
         assertThat(res.getByRoute()).hasSize(1);
         assertThat(res.getByRoute().get(0).getCollectedRevenue()).isEqualTo(220_000L);
+    }
+
+    @Test
+    void getRevenueOverview_confirmedCollectedTicket_hasNoCancelledCollectedAmounts() {
+        when(busCompanyRepository.findById(companyId)).thenReturn(Optional.of(company));
+
+        Area o = new Area(); o.setName("HN");
+        Area d = new Area(); d.setName("HP");
+        Route r = new Route();
+        r.setId(UUID.randomUUID());
+        r.setCode("R-02");
+        r.setName("HN-HP");
+        r.setOriginArea(o);
+        r.setDestinationArea(d);
+
+        Trip trip = new Trip();
+        trip.setId(UUID.randomUUID());
+        trip.setTripCode("TR-OK");
+        trip.setRoute(r);
+        trip.setDepartureAt(OffsetDateTime.of(2026, 12, 5, 8, 0, 0, 0, ZoneOffset.ofHours(7)));
+
+        Booking b = new Booking();
+        b.setId(UUID.randomUUID());
+        b.setTrip(trip);
+
+        Ticket confirmedPaid = new Ticket();
+        confirmedPaid.setId(UUID.randomUUID());
+        confirmedPaid.setBooking(b);
+        confirmedPaid.setFareAmount(180_000L);
+        confirmedPaid.setStatus(TicketStatus.CONFIRMED);
+
+        TicketCollection collection = new TicketCollection();
+        collection.setTicketId(confirmedPaid.getId());
+        collection.setTicket(confirmedPaid);
+        collection.setCollectedAmount(180_000L);
+
+        when(tripRepository.findCompanyTrips(any(), any(), any(), any(), any())).thenReturn(List.of(trip));
+        when(ticketRepository.findAllForCompanyTripsInRange(any(), any(), any(), any()))
+                .thenReturn(List.of(confirmedPaid))
+                .thenReturn(List.of());
+        when(ticketCollectionRepository.findAllByTicketIdInWithCollector(List.of(confirmedPaid.getId())))
+                .thenReturn(List.of(collection));
+
+        RevenueOverviewResponse res = revenueService.getRevenueOverview(
+                companyId, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 7), null, null);
+
+        RevenueOverviewResponse.AnalyticsBlock analytics = res.getReport().getAnalytics();
+        assertThat(analytics.getCollectedRevenue()).isEqualTo(180_000L);
+        assertThat(analytics.getCollectedTickets()).isEqualTo(1L);
+        assertThat(analytics.getCancelledCollectedRevenue()).isZero();
+        assertThat(analytics.getCancelledCollectedTickets()).isZero();
+        assertThat(analytics.getCollectionRate()).isEqualTo(100.0);
+    }
+
+    @Test
+    void getRevenueOverview_cancelledTicketWithoutCollection_isNotCountedAsCancelledCollected() {
+        when(busCompanyRepository.findById(companyId)).thenReturn(Optional.of(company));
+
+        Area o = new Area(); o.setName("HN");
+        Area d = new Area(); d.setName("HP");
+        Route r = new Route();
+        r.setId(UUID.randomUUID());
+        r.setCode("R-03");
+        r.setName("HN-HP");
+        r.setOriginArea(o);
+        r.setDestinationArea(d);
+
+        Trip trip = new Trip();
+        trip.setId(UUID.randomUUID());
+        trip.setTripCode("TR-CAN-NOPAY");
+        trip.setRoute(r);
+        trip.setDepartureAt(OffsetDateTime.of(2026, 12, 5, 8, 0, 0, 0, ZoneOffset.ofHours(7)));
+
+        Booking b = new Booking();
+        b.setId(UUID.randomUUID());
+        b.setTrip(trip);
+
+        Ticket cancelledUnpaid = new Ticket();
+        cancelledUnpaid.setId(UUID.randomUUID());
+        cancelledUnpaid.setBooking(b);
+        cancelledUnpaid.setFareAmount(150_000L);
+        cancelledUnpaid.setStatus(TicketStatus.CANCELLED);
+
+        when(tripRepository.findCompanyTrips(any(), any(), any(), any(), any())).thenReturn(List.of(trip));
+        when(ticketRepository.findAllForCompanyTripsInRange(any(), any(), any(), any()))
+                .thenReturn(List.of(cancelledUnpaid))
+                .thenReturn(List.of());
+        when(ticketCollectionRepository.findAllByTicketIdInWithCollector(List.of(cancelledUnpaid.getId())))
+                .thenReturn(List.of());
+
+        RevenueOverviewResponse res = revenueService.getRevenueOverview(
+                companyId, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 7), null, null);
+
+        RevenueOverviewResponse.AnalyticsBlock analytics = res.getReport().getAnalytics();
+        assertThat(analytics.getCollectedRevenue()).isZero();
+        assertThat(analytics.getCancelledCollectedRevenue()).isZero();
+        assertThat(analytics.getCancelledCollectedTickets()).isZero();
+        assertThat(analytics.getCancelledTickets()).isEqualTo(1L);
     }
 }
