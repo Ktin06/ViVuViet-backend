@@ -2,13 +2,13 @@
 
 - **Ngày thực thi:** 21/12/2026 (cập nhật v4)
 - **Môi trường:** Java 17, Spring Boot 4.1.2, Hibernate 7.4, PostgreSQL 16 (Docker) & H2 PG-compatibility (Surefire)
-- **Lệnh kiểm chứng:** `sh ./mvnw -q test` (tương đương `./mvnw test -B`; `mvnw` ở mode 100644) — kết quả mới nhất: **211/211 PASS**
+- **Lệnh kiểm chứng:** `sh ./mvnw -q test` (tương đương `./mvnw test -B`; `mvnw` ở mode 100644) — kết quả cuối R5 (21/12/2026): **347/347 PASS** (50 suite, gồm 16 PostgreSQL Testcontainers); bảng 38 suite/211 bên dưới là ảnh chụp R2
 
 ---
 
-## 1. Kết quả Kiểm thử Tự động (Maven Surefire — 38 Test Suites / 211 Test Cases, v4)
+## 1. Kết quả Kiểm thử Tự động (Maven Surefire — ảnh chụp R2: 38 Test Suites / 211 Test Cases; cuối R5: 50 suite / 347 test)
 
-Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương đương `./mvnw test -B` vì `mvnw` lưu mode 100644): **211/211 PASS, 0 fail, 0 error, 0 skipped** (log `temp/v4-log/R2-test-be-seedfix.log`).
+Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương đương `./mvnw test -B` vì `mvnw` lưu mode 100644): **211/211 PASS, 0 fail, 0 error, 0 skipped** (log `temp/v4-log/R2-test-be-seedfix.log` — ảnh chụp R2; số cuối R5: **347/347 PASS, 50 suite**, log `temp/v4-log/R3-test-be.log`, gồm 16 PostgreSQL Testcontainers).
 
 | # | Test Suite | Số ca (`@Test`) | Pass | Fail | Error | Skipped |
 |---|---|---:|---:|---:|---:|---:|
@@ -50,7 +50,7 @@ Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương 
 | 36 | `Sprint3AdminAndIncidentIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
 | 37 | `TripPublishConflictIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
 | 38 | `ViVuVietApplicationTests` | 1 | 1 | 0 | 0 | 0 |
-| | **TỔNG CỘNG** | **38 Test Suites (21 unit + 8 integration + 9 root/config/PG)** | **211** | **211 (100%)** | **0** | **0** | **0** |
+| | **TỔNG CỘNG** | **38 Test Suites (ảnh chụp R2 — 21 unit + 8 integration + 9 root/config/PG; cuối R5: 50 suite/347 test)** | **211** | **211 (100%)** | **0** | **0** | **0** |
 
 ---
 
