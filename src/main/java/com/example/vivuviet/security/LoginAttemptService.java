@@ -100,7 +100,7 @@ public class LoginAttemptService {
         attempts.clear();
     }
 
-    int entryCount() {
+    public int entryCount() {
         return attempts.size();
     }
 
@@ -125,7 +125,13 @@ public class LoginAttemptService {
         }
 
         boolean isStaleAt(Instant now, Duration duration) {
-            return !isLockedAt(now) && windowStart.plus(duration).isBefore(now);
+            if (isLockedAt(now)) {
+                return false;
+            }
+            if (lockedUntil != null) {
+                return !lockedUntil.isAfter(now);
+            }
+            return windowStart.plus(duration).isBefore(now);
         }
     }
 }
