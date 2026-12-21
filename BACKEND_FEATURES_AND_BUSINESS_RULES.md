@@ -73,7 +73,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - `AUTH_JWT_SECRET` là chuỗi bí mật ký JWT HS256, **bắt buộc ≥ 32 bytes**. Ngoài profile `dev`/`test`, nếu secret rỗng hoặc trùng chuỗi mẫu công khai → `JwtService` ném `IllegalStateException` khi khởi tạo, ứng dụng **không khởi động** (fail-fast, không ký JWT bằng khóa công khai).
    - Ở profile `dev`/`test`: secret rỗng/placeholder → tự sinh khóa ephemeral 256-bit trong RAM kèm log `WARN`; token hợp lệ tại thời điểm chạy nhưng **mất hiệu lực sau khi restart** (mỗi lần sinh khóa mới).
    - `compose.yaml` bắt buộc `AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?AUTH_JWT_SECRET is required}`; hướng dẫn tạo secret: `openssl rand -base64 48` (xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
-   - Dữ liệu demo (`DemoDataSeeder`) **mặc định tắt**: `app.seed.demo-data=false` trong `application.properties`, chỉ profile `dev` bật lại (`application-dev.properties`); seeder chạy khi `app.seed.demo-data=true` (`matchIfMissing=false`) và bị loại ở profile `test`.
+   - Dữ liệu demo (`DemoDataSeeder`) **mặc định bật ở mọi môi trường** (như `origin/main` — thiết kế phục vụ demo, **không phải bug**, cập nhật 2026-12-21): `app.seed.demo-data=${APP_SEED_DEMO_DATA:true}` trong `application.properties`/`compose.yaml`, seeder dùng `matchIfMissing=true`; seeder bị loại ở profile `test` và tắt được bằng cách đặt tường minh `APP_SEED_DEMO_DATA=false`.
 
 ---
 

@@ -28,8 +28,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * BE-P01 case 7/8: DemoDataSeeder chỉ chạy khi app.seed.demo-data=true và ngoài profile test.
- * Seeding thật cần DB; ở đây kiểm chứng điều kiện bean (không seed khi false, seed khi true).
+ * BE-P01 case 7/8: DemoDataSeeder chạy khi app.seed.demo-data=true (MẶC ĐỊNH bật ở mọi profile như origin/main)
+ * và bị loại ở profile test. Seeding thật cần DB; ở đây kiểm chứng điều kiện bean
+ * (seed khi mặc định/true, không seed khi đặt tường minh false).
  */
 class AuthDemoSeedTest {
 
@@ -58,8 +59,11 @@ class AuthDemoSeedTest {
             .withUserConfiguration(DemoDataSeeder.class);
 
     @Test
-    void demoDataMissingByDefault_seederNotRegistered() {
-        runner.run(context -> assertThat(context).doesNotHaveBean(DemoDataSeeder.class));
+    void demoDataMissingByDefault_seederStillRegistered() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(DemoDataSeeder.class);
+        });
     }
 
     @Test

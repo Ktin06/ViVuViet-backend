@@ -9,9 +9,11 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BE-P01: cấu hình secret/demo theo profile.
+ * BE-P01: cấu hình JWT secret và seed data theo profile.
  * - Prod-like (không dev/test) thiếu/placeholder secret → fail-fast khi khởi tạo context.
- * - Dev → ephemeral key + demo data bật mặc định qua application-dev.properties.
+ * - Dev/test → ephemeral key khi secret rỗng/placeholder.
+ * - app.seed.demo-data bật MẶC ĐỊNH ở mọi profile (như origin/main — thiết kế phục vụ demo, không phải bug);
+ *   chỉ bị tắt khi đặt tường minh APP_SEED_DEMO_DATA=false (như application-test.properties).
  */
 class SecurityProfileConfigTest {
 
@@ -63,11 +65,11 @@ class SecurityProfileConfigTest {
     }
 
     @Test
-    void demoData_defaultsToFalseOutsideDev() {
+    void demoData_defaultsToTrueInEveryProfile() {
         runner.withPropertyValues("app.auth.jwt-secret=" + VALID_SECRET)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getEnvironment().getProperty("app.seed.demo-data")).isEqualTo("false");
+                    assertThat(context.getEnvironment().getProperty("app.seed.demo-data")).isEqualTo("true");
                 });
     }
 
@@ -77,6 +79,24 @@ class SecurityProfileConfigTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getEnvironment().getProperty("app.seed.demo-data")).isEqualTo("true");
+                });
+    }
+
+    @Test
+    void prod_withStrongSecret_keepsDemoDataEnabledByDefault() {
+        runner.withPropertyValues("spring.profiles.active=prod", "app.auth.jwt-secret=" + VALID_SECRET)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getEnvironment().getProperty("app.seed.demo-data")).isEqualTo("true");
+                });
+    }
+
+    @Test
+    void demoData_canBeDisabledExplicitly() {
+        runner.withPropertyValues("app.auth.jwt-secret=" + VALID_SECRET, "app.seed.demo-data=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getEnvironment().getProperty("app.seed.demo-data")).isEqualTo("false");
                 });
     }
 }

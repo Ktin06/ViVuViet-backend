@@ -48,7 +48,7 @@ Backend đọc cấu hình từ biến môi trường hệ thống hoặc file `
 | `AUTH_ACCESS_TOKEN_SECONDS` | `3600` | Không | Thời hạn Access Token tính theo giây (mặc định 1 giờ). |
 | `AUTH_REFRESH_TOKEN_DAYS` | `14` | Không | Thời hạn Refresh Token tính theo ngày (mặc định 14 ngày). |
 | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:3001,http://localhost:3002` | **Có** | Danh sách origin Frontend được phép gọi API, phân tách bằng dấu phẩy (Local + Cloudflare Pages `.pages.dev`, **không có dấu `/` cuối URL và không bọc dấu ngoặc kép**). |
-| `APP_SEED_DEMO_DATA` | `false` | Không (đặt `false` khi vận hành thực tế) | Bật/tắt `DemoDataSeeder` tự tạo dữ liệu nhà xe & 5 tài khoản demo khi DB trống. **Mặc định tắt**; chỉ profile `dev` tự bật (`application-dev.properties`). |
+| `APP_SEED_DEMO_DATA` | `true` | Không (có thể đặt `false` nếu không muốn dữ liệu demo) | Bật/tắt `DemoDataSeeder` tự tạo dữ liệu nhà xe & 5 tài khoản demo khi DB trống. **Mặc định bật ở mọi môi trường** (như `origin/main`) — thiết kế phục vụ demo, không phải bug. Seeder bị loại ở profile `test` và khi đặt tường minh `false`. |
 
 ---
 
@@ -70,7 +70,7 @@ Cấu trúc `compose.yaml` và `Dockerfile` sẽ tự động thực hiện:
 3. Khởi chạy Spring Boot với `SPRING_PROFILES_ACTIVE=docker`:
    - **Flyway** tự động chạy toàn bộ 8 migration **`V1..V8`** tạo 22 bảng chuẩn 4NF, 5 PostgreSQL Triggers và Partial Unique Index chống đặt trùng ghế.
    - **Hibernate** kiểm chứng schema bằng `spring.jpa.hibernate.ddl-auto=validate`.
-   - **`DemoDataSeeder`** chỉ khởi tạo dữ liệu mẫu khi `APP_SEED_DEMO_DATA=true` (mặc định `false` trong `compose.yaml` — đặt `true` trong `.env` khi cần dữ liệu demo).
+   - **`DemoDataSeeder`** khởi tạo dữ liệu mẫu khi `APP_SEED_DEMO_DATA=true` — mặc định `true` trong `compose.yaml`/`application.properties` ở mọi môi trường (chỉ tắt khi đặt tường minh `APP_SEED_DEMO_DATA=false`).
 
 ### 4.2. Các lệnh vận hành Docker thường dùng
 
@@ -100,12 +100,10 @@ Dùng khi cần debug trực tiếp trên IDE (IntelliJ IDEA / VS Code):
    DB_URL=jdbc:postgresql://localhost:5433/vivuviet
    DB_USERNAME=postgres
    DB_PASSWORD=postgres
-   # Chạy dev: cho phép secret rỗng (tự sinh khóa ephemeral) + bật dữ liệu demo
-   SPRING_PROFILES_ACTIVE=dev
    APP_CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:3002
    APP_SEED_DEMO_DATA=true
    ```
-   > **Lưu ý (BUG-03):** Nếu **không** đặt `SPRING_PROFILES_ACTIVE=dev`, backend yêu cầu `AUTH_JWT_SECRET` ≥ 32 bytes (tạo bằng `openssl rand -base64 48`) và sẽ dừng ngay khi khởi động nếu thiếu — hành vi fail-fast này là chủ ý bảo mật, không phải lỗi.
+   > **Lưu ý (BUG-03):** Ngoài profile `dev`/`test`, backend yêu cầu `AUTH_JWT_SECRET` ≥ 32 bytes (tạo bằng `openssl rand -base64 48`) và sẽ dừng ngay khi khởi động nếu thiếu — hành vi fail-fast này là chủ ý bảo mật, không phải lỗi. Dữ liệu demo (`APP_SEED_DEMO_DATA`) mặc định **bật** ở mọi môi trường (thiết kế phục vụ demo); đặt `APP_SEED_DEMO_DATA=false` nếu muốn tắt.
 3. Chạy ứng dụng Spring Boot:
    ```bash
    ./mvnw spring-boot:run
@@ -137,7 +135,7 @@ Dùng khi cần debug trực tiếp trên IDE (IntelliJ IDEA / VS Code):
    | `DB_PASSWORD` | `<render-db-password>` |
    | `AUTH_JWT_SECRET` | `<strong-random-jwt-secret-at-least-32-chars>` *(tạo bằng `openssl rand -base64 48`, bắt buộc — thiếu secret ứng dụng không khởi động)* |
    | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:3001,http://localhost:3002,https://nmcnpm.pages.dev,https://vivuviet-frontend-admin.pages.dev,https://vivuviet-frontend-driver.pages.dev,https://vivuviet-frontend-user.pages.dev` |
-   | `APP_SEED_DEMO_DATA` | `false` *(mặc định tắt; chỉ bật `true` cho môi trường demo/bảo vệ)* |
+   | `APP_SEED_DEMO_DATA` | `true` *(mặc định bật ở mọi môi trường cho môi trường demo/bảo vệ; đặt `false` nếu không muốn seed)* |
 
    > **Lưu ý quan trọng:**
    > - **Không** đặt `SPRING_PROFILES_ACTIVE=docker` trên Render (profile `docker` trỏ cứng về hostname `postgres:5432` của Docker Compose).
@@ -206,4 +204,4 @@ Workflow [.github/workflows/backend.yml](../.github/workflows/backend.yml) tự 
 | Frontend bị chặn `CORS error` khi gọi Backend trên Render | Domain FE chưa có trong `APP_CORS_ALLOWED_ORIGINS` hoặc còn dấu `/` cuối / dấu `"` | Cập nhật `APP_CORS_ALLOWED_ORIGINS` đúng chuẩn (không có `/` cuối URL, không bọc `"`) và redeploy Backend. |
 | Lỗi `WeakKeyException` khi khởi động JWT | `AUTH_JWT_SECRET` ngắn hơn 32 bytes | Đặt chuỗi bí mật tối thiểu 32 ký tự UTF-8. |
 | Lỗi `IllegalStateException: AUTH_JWT_SECRET must be set` khi khởi động | Chạy ngoài profile `dev`/`test` nhưng thiếu/quên đổi secret | Đặt `AUTH_JWT_SECRET` ≥ 32 bytes (ví dụ `openssl rand -base64 48`); local dev có thể đặt `SPRING_PROFILES_ACTIVE=dev`. |
-| DB trống sau khi triển khai, không có tài khoản demo | `APP_SEED_DEMO_DATA` mặc định `false` (chỉ profile `dev` tự bật) | Đặt `APP_SEED_DEMO_DATA=true` trong `.env`/Render Environment nếu cần dữ liệu demo, sau đó khởi động lại. |
+| DB trống sau khi triển khai, không có tài khoản demo | `APP_SEED_DEMO_DATA` bị đặt tường minh `false` trong `.env`/Render Environment hoặc seeder đã chạy trước đó (bỏ qua khi đã có dữ liệu) | `APP_SEED_DEMO_DATA` mặc định bật (`true`) ở mọi môi trường — bỏ đặt `false` và khởi động lại; kiểm tra log `Seeding ViVuViet demo data...` / `already seeded`. |

@@ -2,13 +2,13 @@
 
 - **Ngày thực thi:** 21/12/2026 (cập nhật v4)
 - **Môi trường:** Java 17, Spring Boot 4.1.2, Hibernate 7.4, PostgreSQL 16 (Docker) & H2 PG-compatibility (Surefire)
-- **Lệnh kiểm chứng:** `sh ./mvnw -q test` (tương đương `./mvnw test -B`; `mvnw` ở mode 100644) — kết quả mới nhất: **209/209 PASS**
+- **Lệnh kiểm chứng:** `sh ./mvnw -q test` (tương đương `./mvnw test -B`; `mvnw` ở mode 100644) — kết quả mới nhất: **211/211 PASS**
 
 ---
 
-## 1. Kết quả Kiểm thử Tự động (Maven Surefire — 38 Test Suites / 209 Test Cases, v4)
+## 1. Kết quả Kiểm thử Tự động (Maven Surefire — 38 Test Suites / 211 Test Cases, v4)
 
-Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương đương `./mvnw test -B` vì `mvnw` lưu mode 100644): **209/209 PASS, 0 fail, 0 error, 0 skipped** (log `temp/v4-log/R2-test-be-huy.log`).
+Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương đương `./mvnw test -B` vì `mvnw` lưu mode 100644): **211/211 PASS, 0 fail, 0 error, 0 skipped** (log `temp/v4-log/R2-test-be-seedfix.log`).
 
 | # | Test Suite | Số ca (`@Test`) | Pass | Fail | Error | Skipped |
 |---|---|---:|---:|---:|---:|---:|
@@ -30,7 +30,7 @@ Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương 
 | 16 | `CompanyDriverServiceImplTest` | 6 | 6 | 0 | 0 | 0 |
 | 17 | `CompanyIncidentServiceImplTest` | 6 | 6 | 0 | 0 | 0 |
 | 18 | `RequestCorrelationFilterTest` | 6 | 6 | 0 | 0 | 0 |
-| 19 | `SecurityProfileConfigTest` | 6 | 6 | 0 | 0 | 0 |
+| 19 | `SecurityProfileConfigTest` | 8 | 8 | 0 | 0 | 0 |
 | 20 | `BookingExpiryPolicyIntegrationTests` | 5 | 5 | 0 | 0 | 0 |
 | 21 | `TripDepartureRulesIntegrationTests` | 5 | 5 | 0 | 0 | 0 |
 | 22 | `AuthDemoSeedTest` | 4 | 4 | 0 | 0 | 0 |
@@ -50,7 +50,7 @@ Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương 
 | 36 | `Sprint3AdminAndIncidentIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
 | 37 | `TripPublishConflictIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
 | 38 | `ViVuVietApplicationTests` | 1 | 1 | 0 | 0 | 0 |
-| | **TỔNG CỘNG** | **38 Test Suites (21 unit + 8 integration + 9 root/config/PG)** | **209** | **209 (100%)** | **0** | **0** | **0** |
+| | **TỔNG CỘNG** | **38 Test Suites (21 unit + 8 integration + 9 root/config/PG)** | **211** | **211 (100%)** | **0** | **0** | **0** |
 
 ---
 

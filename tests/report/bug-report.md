@@ -32,6 +32,12 @@ Tổng hợp các lỗi thực tế phát hiện trong quá trình kiểm thử 
 
 ---
 
+## Ghi chú cập nhật 2026-12-21 — Seed data không phải bug
+
+Seed data (dữ liệu demo `DemoDataSeeder`) **bật mặc định ở mọi môi trường** (`app.seed.demo-data=${APP_SEED_DEMO_DATA:true}`, `matchIfMissing=true`, `compose.yaml` mặc định `true`) như `origin/main` là **thiết kế của dự án phục vụ demo, KHÔNG phải bug**. Phần "tắt demo data mặc định / chỉ bật ở profile dev (`application-dev.properties`)" từng được đưa vào cùng BUG-03 đã được khôi phục (commit `FIX-SEED`); BUG-03 chỉ còn phần JWT secret fail-fast ngoài `dev`/`test` + `compose.yaml` bắt buộc `AUTH_JWT_SECRET` (đã fixed). Seeder vẫn `@Profile("!test")` và test vẫn đặt `app.seed.demo-data=false` trong `application-test.properties` / `application-testcontainers.properties`.
+
+---
+
 ## Bổ sung v4 (21/12/2026) — Regression test cho lỗi review
 
 Các lỗi dưới đây đã được sửa ở `2b847d8` (hoặc commit v4 tương ứng), nay có test tự động chạy trên `main` (38 suite / 209 `@Test`, 209/209 PASS):
