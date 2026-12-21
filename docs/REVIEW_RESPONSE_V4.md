@@ -1,154 +1,96 @@
-# REVIEW_RESPONSE_V4 — Trả lời 8 câu hỏi review & disposition F-01..F-45
+# Phản hồi Rà soát Kỹ thuật V4 — ViVuViet Backend
 
-> Người tổng hợp: Đỗ Lê Hoàng (hoang), rà soát phần BE: Phạm Quốc Anh (`anh`) — 2026-12-21.
-> Đối chiếu: `.agents/plans/docs-nguoi-khac-review.md` (review 19/12/2026, 358 commit; BE `4591bd8`), `.agents/plans/v4-final/05-fix-toan-bo-loi-review.md` (F-01..F-45).
-> Số liệu BE lấy từ `sh ./mvnw -q test` trên `main` @ `9fbf88f` (sau W-ANH-04, trước khi thêm tài liệu này): **54 file test nguồn, 50 suite chạy (Surefire), 327 `@Test`, 347 lượt thực thi, 0 fail/0 error/0 skipped** (log `temp/v4-log/R2-test-be-anh.log`). Mốc so sánh: BE `7430661` (trước work R2 của Anh) có **42 suite / 263 test**; BE `2b847d8` (baseline review) có 141 `@Test`.
-> Ghi chú phạm vi: tài liệu này chỉ trả lời phía BE; phần FE (Admin/User/Driver) xem `docs/testing/execution-report.md` của từng repo.
+- **Ngày chốt:** 21/12/2026
+- **Người tổng hợp:** Đỗ Lê Hoàng (rà soát phần Backend: Phạm Quốc Anh)
+- **Phạm vi:** Backend (`ViVuViet-backend`). Kết quả kiểm thử phía Frontend xem tại `docs/testing/execution-report.md` của từng repo (`ViVuViet-frontend-user`, `ViVuViet-frontend-admin`, `ViVuViet-frontend-driver`).
+- **Kết quả kiểm chứng:** Chạy `sh ./mvnw -q test` đạt **54 file test, 50 suite Surefire, 347 lượt thực thi, 0 lỗi, 0 bỏ qua** (so với mốc trước V4 là 27 suite / 141 `@Test`).
 
-## 0. Ba ghi chú bắt buộc
+---
 
-1. **Seed data KHÔNG phải bug** (chốt chủ dự án 2026-12-21): `DemoDataSeeder` bật mặc định ở mọi môi trường như `origin/main` (`app.seed.demo-data=${APP_SEED_DEMO_DATA:true}`, `compose.yaml` `:-true`, `matchIfMissing=true`); chỉ tắt khi đặt tường minh `APP_SEED_DEMO_DATA=false` (như `application-test.properties`; profile `test` loại seeder bằng `@Profile("!test")`). Phần seed bị tắt nhầm đã khôi phục bằng FIX-SEED `64ba81e`.
-2. **Pricing base-fare-only** (chủ dự án chốt 2026-12-21, `ff6a835`): đã bỏ `HolidaySurchargeFareStrategy`; giá vé luôn = `trips.fare_amount` qua duy nhất `TripFarePricingStrategy`. Không có resolver/HOLIDAY, không có `app.pricing.strategy`. `PricingStrategySelectionIntegrationTest` khoá hành vi.
-3. **TC-VAL-05 đổi kỳ vọng theo D6**: trước đây cho phép ghi lệch 1.000đ; nay thu tiền bắt buộc `collectedAmount == tickets.fare_amount`, lệch → 409 (loại trừ TC-VAL-05; không sửa test khác). Test: `PaymentCollectionConcurrencyTests`, `DriverServiceImplTest`.
+## 1. Ba quyết định kỹ thuật đã chốt
 
-## 1. Trả lời 8 câu hỏi (§8 review)
+1. **Dữ liệu mẫu (`DemoDataSeeder`):** Giữ bật mặc định ở mọi môi trường (`app.seed.demo-data=${APP_SEED_DEMO_DATA:true}`, `matchIfMissing=true`) để phục vụ demo; chỉ tắt khi cấu hình tường minh `APP_SEED_DEMO_DATA=false` hoặc chạy profile `test` (`@Profile("!test")`).
+2. **Chính sách giá vé:** Bỏ `HolidaySurchargeFareStrategy`; giá mỗi vé luôn lấy từ `trips.fare_amount` qua duy nhất `TripFarePricingStrategy`. Không còn cấu hình `app.pricing.strategy` hay logic phụ thu ngày lễ. Hành vi này được khóa bằng `PricingStrategySelectionIntegrationTest`.
+3. **Kiểm tra số tiền thu (`collectPayment`):** Bắt buộc `collectedAmount` bằng đúng `tickets.fare_amount`; nếu lệch, API trả `409 Conflict` và không ghi nhận khoản thu. Riêng ca kiểm thử `TC-VAL-05` được cập nhật kỳ vọng theo quy tắc mới (kiểm chứng trong `PaymentCollectionConcurrencyTests` và `DriverServiceImplTest`).
 
-| # | Câu hỏi | Trả lời | Bằng chứng |
+---
+
+## 2. Giải đáp 8 câu hỏi rà soát
+
+| # | Câu hỏi | Giải đáp | Bằng chứng kiểm thử |
 |---:|---|---|---|
-| 1 | Khách hủy vé sau khi thu tiền: xử lý thế nào? Vì sao khoản đã thu biến mất? | Baseline `performCancel` không kiểm `ticket_collections` và `RevenueServiceImpl` chỉ gộp collection của vé CONFIRMED → mất khoản đã thu. v4: (a) khách tự hủy đơn đã có collection → **409** (`performCancel`), admin hủy được trước xuất bến → 200, collection giữ nguyên; (b) báo cáo gộp **mọi** collection vào `collectedRevenue`/`collectedTickets` và tách riêng `cancelledCollectedRevenue`/`cancelledCollectedTickets` (BR-26); (c) FE-User hiển thị "Đã hủy · đã thu … chờ hoàn"; (d) chưa tự động hoàn tiền — hoàn tiền thủ công ngoài hệ thống (BR-12, D7, không có bảng refund). | `BookingCancelRulesIntegrationTests` (13), `BookingCancelEdgeIntegrationTests` (11), `RevenueCancelledCollectedTest` (8), `RevenueServiceImplTest` (5) |
-| 2 | BR-23 cấm trùng lịch, vì sao 2 chuyến nháp cùng xe/giờ mở bán được? Kiểm ở bước nào? | Conflict query thời gian chỉ tính `SCHEDULED/IN_PROGRESS` nên 2 DRAFT gán được (đúng thiết kế: chuyến nháp chưa chốt lịch). Kiểm tại **assign**, **update giờ**, và **publish** (khi publish chuyến thứ 2 → 409, chuyến 2 vẫn DRAFT). Publish đồng thời 2 DRAFT: khóa `PESSIMISTIC_WRITE` trên Trip + check trong cùng transaction → đúng 1 thành công, 1 nhận 409. Không thêm exclusion constraint DB trong v4 (F-26). | `TripAssignmentOverlapIntegrationTests` (9), `TripPublishConflictIntegrationTests` (1), `TripPublishIdempotencyTest` (6 — gồm case concurrent) |
-| 3 | AC-14.1.2, AC-06.2.2, AC-10.1.3 (và AC-07.1.2, AC-06.1.2) PASS dựa trên test nào? | Trước v4 chỉ test tay/không có test. v4 đã có test tự động: AC-14.1.2 → `TripAssignmentOverlapIntegrationTests`; AC-06.2.2 & AC-07.1.2 → `BookingHoldConfirmIntegrationTests` (11); AC-10.1.3 → `TripDepartureRulesIntegrationTests` (5); AC-06.1.2 → `PostgresSchemaIntegrationTest` + `TripPublishIdempotencyTest`/`PostgresConcurrencyIntegrationTest`. RTM cập nhật tên class + method. | `docs/REQUIREMENTS_TRACEABILITY.md`, các class trên |
-| 4 | Test chạy H2 tắt Flyway — kiểm unique index & 5 trigger bằng cách nào? | Thêm Testcontainers PostgreSQL 16 thật (Docker, Flyway V1..V8 chạy, `ddl-auto=validate`): `PostgresSchemaIntegrationTest` (4), `PostgresTriggerIntegrationTest` (7 — từng trigger V7), `PostgresConcurrencyIntegrationTest` (1 — 2 thread cùng ghế chỉ 1 commit), `PaymentCollectionConcurrencyTests` (4 — thu tiền đồng thời). Docker off → test skip rõ ràng và RTM ghi PARTIAL (không PASS suông). | 4 class PG ở `src/test/java/.../integration/` |
-| 5 | Bản deploy có `AUTH_JWT_SECRET` riêng không? Vì sao không để app dừng khi thiếu khóa? | `JwtService` bỏ default secret: ngoài `dev`/`test` thiếu/placeholder → `IllegalStateException` khi khởi tạo (app không lên); `compose.yaml` dùng `${AUTH_JWT_SECRET:?AUTH_JWT_SECRET is required}`; `.env.example` hướng dẫn `openssl rand -base64 48`; `dev`/`test` → khóa ephemeral + WARN. Seed data vẫn bật mặc định mọi môi trường (không phải bug, xem §0.1). | `JwtServiceTest` (13), `SecurityProfileConfigTest` (8), `AuthDemoSeedTest` (4) |
-| 6 | "Repo gốc" trong `eb79666` là repo nào, ai viết? | **Không xác minh được** từ lịch sử Git hiện có (commit chỉ ghi "đồng bộ từ repo gốc", tác giả Ha Duc Duy 14/12, 169 file +10.316/−4.336). Nhóm ghi nhận là nợ lịch sử, không tuyên bố quá mức; từ v4 mọi commit qua nhánh + merge `--no-ff`, có test/evidence và COMMIT.MD sinh tự động. | `git show eb79666`, `docs/testing/evidence.md` |
-| 7 | Thẻ "Doanh thu thực thu" lấy số nào? Vì sao 581 test admin không bắt được? | Baseline `summary-cards.tsx` dùng `report.ticketValue` (tổng giá trị vé dự kiến) và `report.tickets`, trong khi bảng đối soát dùng `collectedRevenue`/`collectedTickets` → lệch khi có vé chưa thu. v4: thẻ dùng `analytics.collectedRevenue`/`collectedTickets`, có dòng phụ "Trong đó vé đã hủy: … chờ hoàn" khi `cancelledCollectedRevenue > 0`. Test admin cũ không bắt được vì fixture chỉ có vé đã thu đủ (không có vé chưa thu/đã hủy). | FE-Admin: `summary-cards.collected.test.tsx`, `map-report.test.ts`; BE: 2 field mới trong `RevenueOverviewResponse.AnalyticsBlock` |
-| 8 | Dùng AI ở phần nào, kiểm tra lại thế nào? | Nhóm dùng công cụ AI (Claude/opencode) hỗ trợ viết test, rà tài liệu và một phần code study; **mọi kết quả được thành viên rà soát, viết/đọc lại và kiểm chứng bằng test tự động** (347/347 lượt test BE xanh trên main sau R2, log `temp/v4-log/R2-test-be-*.log`). File `opencode.json` trong repo FE là cấu hình công cụ, không phải mã sản phẩm — giữ nguyên, không phải lỗi. Khai báo AI theo yêu cầu môn học xem README từng repo. | `README.md`, `docs/testing/evidence.md` |
+| 1 | Khách hủy vé sau khi đã thu tiền được xử lý thế nào? Vì sao khoản đã thu từng biến mất khỏi báo cáo? | Trước V4, `performCancel` chưa kiểm tra `ticket_collections` và `RevenueServiceImpl` chỉ cộng khoản thu của vé `CONFIRMED`. Ở V4: (a) khách tự hủy đơn đã thu tiền bị chặn `409 Conflict`, còn quản trị viên hủy trước giờ xuất bến trả `200 OK` và giữ nguyên bản ghi thu tiền; (b) báo cáo doanh thu cộng mọi khoản trong `ticket_collections` vào `collectedRevenue`/`collectedTickets` và tách riêng `cancelledCollectedRevenue`/`cancelledCollectedTickets` để đối soát (BR-26); (c) cổng Khách hàng hiển thị trạng thái *"Đã hủy · đã thu … chờ hoàn"*; (d) hoàn tiền thực hiện thủ công ngoài hệ thống (BR-12, chưa tạo bảng refund). | `BookingCancelRulesIntegrationTests` (13), `BookingCancelEdgeIntegrationTests` (11), `RevenueCancelledCollectedTest` (8), `RevenueServiceImplTest` (5) |
+| 2 | BR-23 cấm trùng lịch, vì sao trước đây 2 chuyến nháp cùng xe và giờ vẫn mở bán được? | Truy vấn xung đột lịch chỉ xét chuyến `SCHEDULED`/`IN_PROGRESS`, nên 2 chuyến `DRAFT` vẫn được phép gán tạm. Ở V4, hệ thống kiểm tra xung đột ở cả 3 bước: phân công (`PUT assignment`), dời giờ (`PATCH`) và mở bán (`POST publish` — chuyến thứ hai trả `409` và giữ `DRAFT`). Khi mở bán đồng thời 2 chuyến `DRAFT`, khóa `PESSIMISTIC_WRITE` trên `Trip` bảo đảm đúng 1 chuyến thành công và 1 chuyến nhận `409`. Không bổ sung exclusion constraint ở DB trong đợt V4. | `TripAssignmentOverlapIntegrationTests` (9), `TripPublishConflictIntegrationTests` (1), `TripPublishIdempotencyTest` (6) |
+| 3 | Các tiêu chí `AC-14.1.2`, `AC-06.2.2`, `AC-10.1.3`, `AC-07.1.2`, `AC-06.1.2` được chứng minh bằng test nào? | Trước V4 các tiêu chí này chưa có test tự động. Sau V4 đã phủ đầy đủ: `AC-14.1.2` → `TripAssignmentOverlapIntegrationTests`; `AC-06.2.2` và `AC-07.1.2` → `BookingHoldConfirmIntegrationTests` (11); `AC-10.1.3` → `TripDepartureRulesIntegrationTests` (5); `AC-06.1.2` → `PostgresSchemaIntegrationTest`, `TripPublishIdempotencyTest` và `PostgresConcurrencyIntegrationTest`. Chi tiết ánh xạ nằm trong `docs/REQUIREMENTS_TRACEABILITY.md`. | `docs/REQUIREMENTS_TRACEABILITY.md` và các lớp test nêu trên |
+| 4 | Bộ test H2 tắt Flyway — kiểm chứng unique index và 5 trigger PostgreSQL bằng cách nào? | Đã bổ sung bộ kiểm thử Testcontainers chạy trực tiếp trên PostgreSQL 16 (Flyway V1–V8, `ddl-auto=validate`): kiểm tra schema (4 ca), từng trigger V7 (7 ca), đặt trùng ghế đồng thời (1 ca) và thu tiền đồng thời (4 ca). Tổng cộng **16/16 ca đạt, 0 bỏ qua** khi bật Docker. | `PostgresSchemaIntegrationTest`, `PostgresTriggerIntegrationTest`, `PostgresConcurrencyIntegrationTest`, `PaymentCollectionConcurrencyTests` |
+| 5 | Bản triển khai có yêu cầu `AUTH_JWT_SECRET` riêng không? | `JwtService` đã bỏ secret mặc định công khai: ngoài profile `dev`/`test`, nếu thiếu hoặc dùng chuỗi mẫu placeholder, ứng dụng dừng khởi tạo ngay (`IllegalStateException`). `compose.yaml` bắt buộc `${AUTH_JWT_SECRET:?AUTH_JWT_SECRET is required}`. Ở `dev`/`test`, nếu để trống sẽ sinh khóa ngẫu nhiên trong RAM kèm cảnh báo WARN. Dữ liệu mẫu demo vẫn giữ bật mặc định (mục 1.1). | `JwtServiceTest` (13), `SecurityProfileConfigTest` (8), `AuthDemoSeedTest` (4) |
+| 6 | "Repo gốc" nhắc trong commit `eb79666` ở FE-Driver là repo nào? | Không thể xác minh nguồn từ lịch sử Git hiện có (commit `eb79666` ngày 14/12/2026 chỉ ghi *"đồng bộ từ repo gốc"*). Nhóm ghi nhận đây là tồn đọng lịch sử và từ đợt V4 áp dụng quy trình làm việc qua nhánh riêng kèm merge `--no-ff` có kiểm thử đối chứng. | `git show eb79666` |
+| 7 | Thẻ "Doanh thu thực thu" ở Admin FE lấy trường nào, vì sao test cũ không phát hiện lỗi? | Trước V4, `summary-cards.tsx` dùng `report.ticketValue` và `report.tickets` (giá trị vé dự kiến), lệch với bảng đối soát `collectedRevenue`/`collectedTickets` khi có vé chưa thu. Sau V4, thẻ lấy đúng `analytics.collectedRevenue`/`collectedTickets` và hiển thị thêm dòng phụ *"Trong đó vé đã hủy: … chờ hoàn"* khi `cancelledCollectedRevenue > 0`. Bộ test cũ không bắt được vì dữ liệu giả lập chỉ chứa vé đã thu đủ. | FE-Admin: `summary-cards.collected.test.tsx`, `map-report.test.ts`; BE: `RevenueOverviewResponse.AnalyticsBlock` |
+| 8 | Nhóm sử dụng công cụ AI hỗ trợ ở phần nào và kiểm chứng lại ra sao? | Nhóm dùng công cụ AI hỗ trợ soạn thảo test, rà tài liệu và nghiên cứu mã nguồn. Mọi thay đổi trước khi hợp nhất đều được thành viên đọc lại và kiểm chứng bằng bộ test tự động (`347/347` lượt ở BE, `1.470/1.470` ca ở 3 FE). Tệp `opencode.json` trong repo FE là cấu hình công cụ, không phải mã chạy sản phẩm. | `README.md`, `docs/testing/evidence.md` |
 
-## 2. Bảng disposition F-01..F-45
+---
 
-| ID | Disposition | Việc v4 đã làm / lý do | Bằng chứng (BE trừ khi ghi rõ) |
+## 3. Kết quả xử lý 45 hạng mục rà soát (`F-01` – `F-45`)
+
+| ID | Trạng thái | Tóm tắt xử lý | Bằng chứng |
 |---|---|---|---|
-| F-01 | **Fixed** | Khách hủy sau thu → 409; admin hủy giữ collection; báo cáo thực thu gồm mọi collection + tách `cancelledCollectedRevenue/Tickets`; BR-12/BR-26; FE-User hiển thị "đã thu — chờ hoàn" | `BookingCancelRulesIntegrationTests`, `RevenueCancelledCollectedTest`, `RevenueServiceImplTest` |
-| F-02 | **Fixed + test** | Assign/update/publish kiểm conflict; concurrent publish 1 OK 1 409 | `TripAssignmentOverlapIntegrationTests`, `TripPublishConflictIntegrationTests`, `TripPublishIdempotencyTest#case08` |
-| F-03 | **Fixed** (seed là thiết kế, không phải bug) | JWT fail-fast ngoài dev/test; compose `${AUTH_JWT_SECRET:?}`; seed giữ bật mặc định (`64ba81e`) | `JwtServiceTest`, `SecurityProfileConfigTest`, `AuthDemoSeedTest` |
-| F-04 | **Fixed** | FE-Admin dùng `collectedRevenue/collectedTickets` + dòng "vé đã hủy chờ hoàn"; BE trả 2 field mới; API doc cập nhật | FE-Admin tests; `RevenueCancelledCollectedTest` |
-| F-05 | **Fixed + test** | Chặn hủy khi chuyến IN_PROGRESS/COMPLETED/đã xuất bến, vé PICKED_UP/DROPPED_OFF; confirm kiểm SCHEDULED+OPEN+actualDepartureAt+holdExpiresAt | `BookingHoldConfirmIntegrationTests` (11), `BookingCancelEdgeIntegrationTests` |
-| F-06 | **Fixed + test** | Hủy chuyến thiếu body/`{}`/blank/501 ký tự → 400; lý do khách 501 → 400 (không phải 409); 500 → 200; null → mặc định "Khách hàng tự hủy" | `TripCancelValidationIntegrationTests` (10), `BookingCancelRulesIntegrationTests` case 09–11 |
-| F-07 | **Fixed** | Map 400/404/405/415/406; log 5xx có `requestId` qua `RequestCorrelationFilter`; sanitize PII; 4xx không log stack ERROR | `GlobalExceptionHandlerTest` (15), `RequestCorrelationFilterTest` (6) |
-| F-08 | **Fixed + test + docs** | Public trip ẩn `driverWage` (và `assignment`/`assignedBy`); admin vẫn có `driverWage`; bảng đối chiếu trong API contract | `PublicTripResponseSecurityTest` (8), `API_CONTRACT_OPTIMIZED.md` |
-| F-09 | **Fixed (FE-User)** | FE-User dùng `viewStatus`/countdown/`actionError`; BE đã trả `viewStatus`, EXPIRED + 409 khi confirm quá hạn | FE-User tests; `BookingHoldConfirmIntegrationTests#confirmAfterHoldExpired…` |
-| F-10 | **Fixed** | Validate SĐT `@Pattern ^\+?[0-9]{9,15}$` trước DB; map constraint phone → 400, constraint lạ → 409 không nhắc ghế | `CreateBookingRequestValidatorTest` (24), `BookingPhoneValidationIntegrationTests` (7) |
-| F-11 | **Fixed + test** | Publish lần 2 giữ `availableSeats` theo live seats (không reset về totalSeats); cancel 1 vé/hold hết hạn mở ghế | `TripPublishIdempotencyTest` (6), `TripServiceImplTest` |
-| F-12 | **Fixed (Testcontainers)** | PostgreSQL 16 thật qua Testcontainers: schema + trigger + concurrency; Docker off → skip rõ ràng, RTM PARTIAL | `PostgresSchemaIntegrationTest` (4), `PostgresTriggerIntegrationTest` (7), `PostgresConcurrencyIntegrationTest` (1) |
-| F-13 | **Fixed (FE-User)** | Playwright smoke 5 luồng; không đủ môi trường → E2E_PARTIAL, RTM ghi PARTIAL | FE-User `e2e/` |
-| F-14 | **Fixed** | `LoginAttemptService` (5 lần/15' theo identifier+IP → khóa 15' → 429 `TOO_MANY_REQUESTS` code 7 + `Retry-After: 900`); reset khi đúng; không đếm register/refresh; không log mật khẩu | `LoginAttemptServiceTest` (12), `AuthLoginThrottleIntegrationTests` (9), `AuthServiceImplTest` (14) |
-| F-15 | **Fixed (FE-Driver)** | Chuẩn hóa `NEXT_PUBLIC_API_BASE_URL`, fallback biến cũ có cảnh báo | FE-Driver tests |
-| F-16, F-24, F-35 | **Fixed** | 5 AC RTM có test thật + cập nhật RTM tên class/method | `docs/REQUIREMENTS_TRACEABILITY.md` |
-| F-17 | **Fixed (FE-User)** | Next 16.4.5, `npm audit` ghi rõ kết quả | FE-User `docs/BUILD.md` |
-| F-18 | **Accepted — tech-debt** | Không đổi kiến trúc auth trong v4 (token localStorage, JWT tự viết); giảm thiểu security headers; ghi residual risk + kế hoạch httpOnly cookie vào ARCHITECTURE | `docs/ARCHITECTURE.md` §5 |
-| F-19 | **Accepted — tech-debt** | `listCompanyBookings` 7 count query + lọc doanh thu trong Java; chưa có benchmark lỗi → không refactor v4, ghi tech-debt | `docs/ARCHITECTURE.md` §5 |
-| F-20 | **Accepted — tech-debt** | `TripServiceImpl` ~915 dòng/17 phụ thuộc, lặp map response; không refactor v4; yêu cầu regression test xanh trước khi tách | `docs/ARCHITECTURE.md` §5 |
-| F-21 | **Resolved qua F-12** | Đã có PostgreSQL Testcontainers thật | F-12 |
-| F-22 | **Fixed (docs)** | API contract tách bảng `PublicTripResponse` (không `driverWage`/`assignedBy`) vs `TripResponse` admin (có `driverWage`) | `API_CONTRACT_OPTIMIZED.md` |
-| F-23 | **Fixed — phương án docs base-fare-only** | Chủ dự án chốt bỏ `HolidaySurchargeFareStrategy`; giá vé luôn = `trips.fare_amount`; đã xóa class + docs liệt kê 2 chiến lược; test khoá 1 bean `TripFarePricingStrategy` | `ff6a835`, `PricingStrategySelectionIntegrationTest` (3), `docs/ARCHITECTURE.md` §4 |
-| F-25 | **Accepted — quyết định D7** | Không tạo bảng refund; 2 field báo cáo + BR-12 (hoàn tiền thủ công) + UI "chờ hoàn" | `RevenueCancelledCollectedTest`, BR-12a |
-| F-26 | **Accepted — ngoài phạm vi v4** | Giữ kiểm tra overlap ở service + PostgreSQL test; không thêm exclusion constraint DB | `TripAssignmentOverlapIntegrationTests`, `PostgresSchemaIntegrationTest` |
-| F-27 | **Fixed** | Test fail-fast secret (prod thiếu secret → context fail; dev → ephemeral); **không** tắt seed data | `SecurityProfileConfigTest`, `JwtServiceTest` |
-| F-28 | **Fixed** | Mapping constraint chi tiết: ghế → 409 message ghế; phone → 400; lạ → 409 chung không nhắc ghế/không leak tên bảng | `GlobalExceptionHandlerTest`, `BookingPhoneValidationIntegrationTests` |
-| F-29 | **Fixed** | `findByIdAndTripIdForUpdate` (PESSIMISTIC_WRITE) + bắt buộc `amount == fareAmount` (D6) + idempotent + bắt DataIntegrity → 409; BR-17 cập nhật | `PaymentCollectionConcurrencyTests` (4), `DriverServiceImplTest` (14) |
-| F-30 | **Resolved qua F-12** | Concurrency chạy trên PostgreSQL Testcontainers | `PostgresConcurrencyIntegrationTest` |
-| F-31 | **Historical — không sửa lịch sử** | 3 commit sửa code vào thẳng main (88b10e5, eb79666, fbac8ef); từ v4 mọi commit qua nhánh + merge `--no-ff` | Git log v4 |
-| F-32 | **Historical — không viết lại lịch sử** | 15 commit message tạm được/sai loại; commit v4 theo Conventional Commits, COMMIT.MD sinh tự động | `COMMIT.MD` |
-| F-33 | **Historical — ghi nhận** | CI thêm muộn; v4 có CI chạy test/build mọi repo | `.github/workflows/` |
-| F-34 | **Historical — không xác minh được nguồn** | `eb79666` "đồng bộ từ repo gốc" không có nguồn rõ; không tuyên bố quá mức; v4 mọi commit có evidence | §1 câu 6 |
-| F-36 | **Historical — không sửa commit cũ** | Đánh số/ghi chú sai trong docs cũ: docs v4 ghi ngày + commit thật sau khi làm | file này |
-| F-37 | **Fixed** | 8 câu hỏi review đã trả lời ở §1 | file này |
-| F-38 | **Fixed (docs)** | Ghi minh bạch dùng AI hỗ trợ + cách kiểm chứng; giữ file cấu hình công cụ, không phải lỗi | §1 câu 8 |
-| F-39 | **Fixed (docs)** | Số test thật sau v4: BE 54 file test / 50 suite / 327 `@Test` / 347 lượt, 0 fail; trước v4 141 `@Test` | log `R2-test-be-anh.log` |
-| F-40 | **Fixed (FE-User)** | Bỏ type `driverWage`/`cancelledBy` khỏi FE-User nơi BE không trả; `tsc` xanh | FE-User |
-| F-41 | **Fixed (docs + test)** | Ghi quyết định D6 vào BR-17 + API contract + test; TC-VAL-05 đổi kỳ vọng | `BACKEND_FEATURES_AND_BUSINESS_RULES.md` BR-17 |
-| F-42 | **Fixed (docs + test)** | Chốt hành vi 409 trong BR-12a (bảng trạng thái) + test | `BACKEND_FEATURES_AND_BUSINESS_RULES.md` BR-12a, `BookingCancelRulesIntegrationTests` |
-| F-43 | **Fixed** | Cập nhật khối trạng thái review sau R5 (trong `.agents/plans/docs-nguoi-khac-review.md`), ghi TC-VAL-05 đổi kỳ vọng | docs review |
-| F-44 | **No action** | Fixture/mock/setup không phải lỗi | — |
-| F-45 | **No action** | Ngoài phạm vi review | — |
+| F-01 | Đã sửa | Chặn khách tự hủy vé đã thu tiền (`409`); admin hủy giữ bản ghi thu; báo cáo cộng mọi khoản thu và tách `cancelledCollectedRevenue`/`cancelledCollectedTickets`. | `BookingCancelRulesIntegrationTests`, `RevenueCancelledCollectedTest`, `RevenueServiceImplTest` |
+| F-02 | Đã sửa | Kiểm tra trùng lịch xe/tài xế ở `assign`, `PATCH` và `publish`; khóa đồng thời khi mở bán 2 chuyến `DRAFT`. | `TripAssignmentOverlapIntegrationTests`, `TripPublishConflictIntegrationTests`, `TripPublishIdempotencyTest` |
+| F-03 | Đã sửa | `JwtService` fail-fast ngoài `dev`/`test`; `compose.yaml` bắt buộc `AUTH_JWT_SECRET`; giữ dữ liệu mẫu demo bật mặc định. | `JwtServiceTest`, `SecurityProfileConfigTest`, `AuthDemoSeedTest` |
+| F-04 | Đã sửa | Thẻ thực thu FE-Admin dùng `collectedRevenue`/`collectedTickets` kèm dòng vé đã hủy chờ hoàn. | `summary-cards.collected.test.tsx`, `RevenueCancelledCollectedTest` |
+| F-05 | Đã sửa | Chặn hủy khi chuyến đang chạy/hoàn thành hoặc khách đã lên xe; chặn confirm khi chuyến đã xuất bến/ngừng bán. | `BookingHoldConfirmIntegrationTests`, `BookingCancelEdgeIntegrationTests` |
+| F-06 | Đã sửa | Lý do hủy chuyến thiếu/rỗng/vượt 500 ký tự trả `400`; lý do khách vượt 500 ký tự trả `400`. | `TripCancelValidationIntegrationTests`, `BookingCancelRulesIntegrationTests` |
+| F-07 | Đã sửa | Chuẩn hóa lỗi `400/404/405/406/415`; log 5xx kèm `requestId` qua `RequestCorrelationFilter`; ẩn PII. | `GlobalExceptionHandlerTest` (15), `RequestCorrelationFilterTest` (6) |
+| F-08 | Đã sửa | API công khai ẩn `driverWage`, `assignment`, `assignedBy`; API quản trị giữ nguyên `driverWage`. | `PublicTripResponseSecurityTest` (8), `API_CONTRACT_OPTIMIZED.md` |
+| F-09 | Đã sửa (FE-User) | Hiển thị đúng `viewStatus`, đếm ngược thời gian giữ chỗ và thông báo lỗi khi xác nhận quá hạn. | FE-User tests, `BookingHoldConfirmIntegrationTests` |
+| F-10 | Đã sửa | Validate SĐT `^\+?[0-9]{9,15}$` trước khi xuống DB; ánh xạ lỗi constraint SĐT về `400`, lỗi lạ về `409` trung tính. | `CreateBookingRequestValidatorTest` (24), `BookingPhoneValidationIntegrationTests` (7) |
+| F-11 | Đã sửa | Mở bán lại idempotent giữ nguyên số ghế trống thực tế thay vì đặt lại bằng tổng số ghế. | `TripPublishIdempotencyTest` (6), `TripServiceImplTest` |
+| F-12 | Đã sửa | Testcontainers PostgreSQL 16 chạy thật schema, 5 trigger V7 và kiểm thử đồng thời. | 4 lớp `Postgres*` / `PaymentCollectionConcurrencyTests` (16 ca) |
+| F-13 | Đã sửa (FE-User) | Bộ E2E Playwright 5 luồng toàn hệ thống: `4/5 PASS`, luồng 2 bỏ qua có chú thích dữ liệu (`PARTIAL`). | `ViVuViet-frontend-user/e2e/` |
+| F-14 | Đã sửa | `LoginAttemptService` khóa 15 phút (`429` + `Retry-After: 900`) sau 5 lần đăng nhập sai liên tiếp. | `LoginAttemptServiceTest` (12), `AuthLoginThrottleIntegrationTests` (9) |
+| F-15 | Đã sửa (FE-Driver) | Chuẩn hóa biến môi trường `NEXT_PUBLIC_API_BASE_URL`, giữ fallback biến cũ có cảnh báo. | FE-Driver `base-env.test.ts` |
+| F-16, F-24, F-35 | Đã sửa | Bổ sung test tự động cho 5 AC trên RTM và cập nhật lại tên class/method. | `docs/REQUIREMENTS_TRACEABILITY.md` |
+| F-17 | Đã sửa (FE-User) | Nâng Next.js lên `16.4.5`, ghi nhận kết quả `npm audit` trong `docs/BUILD.md`. | FE-User `docs/BUILD.md` |
+| F-18 | Nợ kỹ thuật | Chưa chuyển token từ `localStorage` sang `httpOnly` cookie; ghi nhận kế hoạch ở `docs/ARCHITECTURE.md` §5. | `docs/ARCHITECTURE.md` |
+| F-19 | Nợ kỹ thuật | `listCompanyBookings` còn nhiều câu đếm và lọc doanh thu trên RAM; chưa tối ưu trong đợt V4. | `docs/ARCHITECTURE.md` |
+| F-20 | Nợ kỹ thuật | `TripServiceImpl` khoảng 915 dòng; cần giữ regression xanh trước khi tách nhỏ ở giai đoạn sau. | `docs/ARCHITECTURE.md` |
+| F-21, F-30 | Đã xử lý qua F-12 | Đã kiểm chứng trực tiếp trên PostgreSQL 16 Testcontainers. | Mục F-12 |
+| F-22 | Đã sửa (docs) | Tách rõ schema `PublicTripResponse` và `TripResponse` (admin) trong tài liệu API. | `API_CONTRACT_OPTIMIZED.md` |
+| F-23 | Đã sửa | Thống nhất chính sách giá gốc chuyến (`TripFarePricingStrategy`), gỡ lớp phụ thu ngày lễ chưa dùng. | `PricingStrategySelectionIntegrationTest` (3) |
+| F-25 | Đã chốt phạm vi | Chưa tạo bảng hoàn tiền riêng; đối soát thủ công qua 2 trường `cancelledCollectedRevenue`/`cancelledCollectedTickets`. | `RevenueCancelledCollectedTest`, BR-12 |
+| F-26 | Ngoài phạm vi V4 | Kiểm soát trùng lịch ở tầng service kèm test PostgreSQL; chưa thêm exclusion constraint DB. | `TripAssignmentOverlapIntegrationTests` |
+| F-27 | Đã sửa | Bổ sung test fail-fast khi thiếu `AUTH_JWT_SECRET` ngoài `dev`/`test`; giữ bật seed data mặc định. | `SecurityProfileConfigTest`, `JwtServiceTest` |
+| F-28 | Đã sửa | Tách rõ thông báo lỗi constraint: ghế trùng → `409`, SĐT sai → `400`, lỗi lạ → `409` không lộ tên bảng. | `GlobalExceptionHandlerTest`, `BookingPhoneValidationIntegrationTests` |
+| F-29 | Đã sửa | Khóa dòng `PESSIMISTIC_WRITE` khi thu tiền, bắt buộc số tiền khớp `fare_amount`, đảm bảo idempotent. | `PaymentCollectionConcurrencyTests` (4), `DriverServiceImplTest` (14) |
+| F-31 | Ghi nhận lịch sử | 3 commit cũ (`88b10e5`, `eb79666`, `fbac8ef`) đi thẳng vào `main`; không viết lại lịch sử Git. | Git log |
+| F-32 | Ghi nhận lịch sử | 15 thông điệp commit cũ chưa theo chuẩn; từ V4 áp dụng Conventional Commits. | Git log |
+| F-33 | Ghi nhận lịch sử | CI được bổ sung ở giai đoạn sau; hiện cả 4 repo đã có workflow kiểm thử/build. | `.github/workflows/` |
+| F-34 | Ghi nhận lịch sử | Không xác minh được nguồn gốc commit `eb79666`; xem mục 2 câu 6. | `git show eb79666` |
+| F-36 | Ghi nhận lịch sử | Không sửa các commit tài liệu cũ; tài liệu V4 chốt đúng ngày và số liệu thực đo. | Tài liệu này |
+| F-37, F-38 | Đã sửa (docs) | Đã trả lời đủ 8 câu hỏi rà soát và minh bạch việc sử dụng công cụ hỗ trợ tại mục 2. | Tài liệu này |
+| F-39 | Đã sửa (docs) | Chốt số liệu thực đo BE: 54 file test / 50 suite / 347 lượt thực thi, 0 lỗi. | `tests/report/execution-report.md` |
+| F-40 | Đã sửa (FE-User) | Bỏ kiểu `driverWage`/`cancelledBy` ở phía FE-User nơi BE không trả về. | FE-User `tsc --noEmit` |
+| F-41 | Đã sửa | Ghi quy tắc thu đúng giá vé vào BR-17 và tài liệu API; cập nhật kỳ vọng `TC-VAL-05`. | `BACKEND_FEATURES_AND_BUSINESS_RULES.md` |
+| F-42 | Đã sửa | Chốt ma trận trạng thái hủy đơn (`409`) tại BR-12 kèm test tự động. | `BookingCancelRulesIntegrationTests` |
+| F-43 | Đã sửa | Đồng bộ trạng thái rà soát và ghi chú đổi kỳ vọng `TC-VAL-05`. | Tài liệu này |
+| F-44, F-45 | Không cần sửa | Thuộc fixture/mock hoặc nằm ngoài phạm vi rà soát V4. | — |
 
-## 3. Tech-debt & historical (không tuyên bố đã sửa)
+---
 
-- **F-18**: token lưu localStorage ở 3 FE, JWT tự viết — residual risk, kế hoạch httpOnly cookie + CSP ở phase sau (`docs/ARCHITECTURE.md` §5).
-- **F-19 / F-20**: hiệu năng `listCompanyBookings`, kích thước `TripServiceImpl` — tech-debt, không refactor v4.
-- **F-31..F-34, F-36**: lịch sử Git/CI/commit message — không sửa lịch sử; quy trình mới áp dụng từ v4.
-- **F-37 / F-38**: trả lời 8 câu hỏi + minh bạch AI usage (mục §1); **F-39**: số liệu test đo thật; **F-43**: cập nhật khối trạng thái review.
+## 4. Nợ kỹ thuật và hạn chế chưa thay đổi
 
-## 4. Tổng kết mức độ đóng sau v4 (BE)
+- **Lưu trữ token phía client (`F-18`):** 3 ứng dụng Frontend hiện lưu JWT trong `localStorage`; kế hoạch tiếp theo sẽ chuyển sang `httpOnly` cookie kèm cấu hình CSP.
+- **Tối ưu truy vấn & cấu trúc mã (`F-19`, `F-20`):** `listCompanyBookings` và `TripServiceImpl` (~915 dòng) giữ nguyên trong V4 để tránh hồi quy; chỉ refactor khi giữ xanh toàn bộ test.
+- **Bộ đếm giới hạn đăng nhập (`F-14`):** `LoginAttemptService` lưu trong bộ nhớ process; khi triển khai nhiều instance cần chuyển sang store dùng chung như Redis.
+- **Hoàn tiền thủ công (`F-25`):** Chưa có bảng quản lý giao dịch hoàn tiền; kế toán đối soát qua 2 trường `cancelledCollectedRevenue` và `cancelledCollectedTickets`.
+- **Tồn đọng lịch sử Git (`F-31`–`F-34`, `F-36`):** Giữ nguyên lịch sử cũ để bảo toàn tính toàn vẹn; các commit từ V4 tuân thủ nhánh riêng và Conventional Commits.
 
-- 11/11 BUG (BUG-01..BUG-11) có fix hoặc chứng minh đã fix + test tự động (tên class ở §2; trạng thái từng BUG: `temp/v4-bug-status.tsv`, 11/11 FIXED).
-- 17/17 ca Fail giờ PASS, trừ TC-VAL-05 đổi kỳ vọng theo D6 có ghi chú.
-- 5/5 AC RTM trước chỉ test tay đã có test tự động.
-- F-12/F-13 có kết quả thực tế (PASS hoặc PARTIAL có evidence).
-- Không còn mục nào trạng thái "mở" mà thiếu disposition; các mục không sửa đều ghi rõ accepted/tech-debt/historical.
+---
 
-## 5. Kết quả 45 ca review v4
+## 5. Tổng kết sau đợt V4 (Backend)
 
-> Nguồn: `temp/v4-review-45-results.tsv` (45 ca: 17 ca Fail được chuyển PASS + 28 ca giữ PASS). Cột evidence rút gọn — giữ class#method chính; chi tiết đầy đủ ở TSV. Không có ca nào FAIL.
-
-| ID | Kết quả | Test/evidence (rút gọn) | Ghi chú ngắn |
-|---|---|---|---|
-| TC-FLOW-01 | PASS | `AuthAndTripIntegrationTests#fullSprint1Flow_authRouteTripPublishAndObserverHistory` | Admin tạo DRAFT → assign → publish 200 (SCHEDULED+OPEN, 4 ghế) |
-| TC-FLOW-02 | PASS | `AuthAndTripIntegrationTests#fullSprint1Flow_authRouteTripPublishAndObserverHistory` | Tìm kiếm theo khu vực/ngày trả trip vừa publish; detail includeSeats 4 ghế |
-| TC-FLOW-03 | PASS | `BookingHoldConfirmIntegrationTests#confirmWithinHoldWindow_becomesConfirmed`; `#confirmTwice_isIdempotentAndKeepsData`; `Sprint2BookingDriverDashboardTests#fullSprint2Flow_…` | HOLDING → CONFIRMED; confirm lần 2 idempotent, không tạo thêm ticket |
-| TC-FLOW-04 | PASS | `TripDepartureRulesIntegrationTests#departBeforeDriverAcceptsAssignment_returnsConflict`; `DriverServiceImplTest#updateTripStatus_startWithoutAccepting_throwsConflict` | Chưa accept mà xuất bến → 409 |
-| TC-FLOW-05 | PASS | `Sprint2BookingDriverDashboardTests#fullSprint2Flow_…`; `TripBookingEdgeIntegrationTests#qaAudit14FailedCases_endToEndRegression` | accept → IN_PROGRESS → PICKED_UP → thu đúng giá (D6) → DROPPED_OFF → COMPLETED |
-| TC-FLOW-06 | PASS | `RevenueCancelledCollectedTest#case02_confirmedTicketCollected220k_isCountedInCollectedRevenue`; `Sprint2BookingDriverDashboardTests#fullSprint2Flow_…` | Báo cáo doanh thu: actualCollected=300.000, difference=0; case02 có vé thu 220.000 |
-| TC-CAN-01 | PASS | `BookingCancelRulesIntegrationTests#case01_customerCancelsHoldingBooking_returns200CancelledAndReleasesSeat`; `#case02_customerCancelsTwice_returns200IdempotentAndKeepsCancelledAt` | Khách hủy đơn chưa thu → 200, ghế mở lại; hủy lần 2 idempotent |
-| TC-CAN-02 | PASS | `BookingCancelRulesIntegrationTests#case04_customerCancelsCollectedBooking_returns409AndKeepsCollection`; `RevenueCancelledCollectedTest#case03_adminCancelsTripAfterCollect_…`; `to-trip-payment.test.ts` | Khách tự hủy sau thu → 409, collection còn; báo cáo tách cancelledCollected*; UI "chờ hoàn" |
-| TC-CAN-03 | PASS | `BookingCancelRulesIntegrationTests#case06_cancelBookingWhenTripCompleted_returns409`; `BookingHoldConfirmIntegrationTests#cancelWhenTripCompletedOrInProgress_returnsConflict`; `TripBookingEdgeIntegrationTests#qaAudit14FailedCases_…` | Chuyến COMPLETED → hủy 409, dữ liệu/doanh thu không đổi |
-| TC-CAN-04 | PASS | `BookingCancelRulesIntegrationTests#case07_cancelBookingWithPassengerPickedUp_returns409`; `BookingHoldConfirmIntegrationTests#cancelTicketAfterPickup_returnsConflict`; `TripBookingEdgeIntegrationTests#qaAudit14FailedCases_…` | IN_PROGRESS + khách PICKED_UP → hủy 409; đơn vẫn CONFIRMED |
-| TC-CAN-05 | PASS | `BookingCancelEdgeIntegrationTests#adminCancel_blankReason_returns400`; `TripCancelValidationIntegrationTests#case13b_cancelTripWithBlankReason_returns400` | Lý do rỗng → 400 (đơn/chuyến không đổi) |
-| TC-CAN-06 | PASS | `BookingCancelRulesIntegrationTests#case09_customerReason501Chars_returns400Not409AndKeepsBooking`; `BookingCancelEdgeIntegrationTests#adminCancel_reason501_returns400AndKeepsBooking` | Lý do 501 ký tự → 400 (không còn 409 trùng ghế), cả khách và admin |
-| TC-CAN-07 | PASS | `BookingCancelRulesIntegrationTests#case05_adminCancelsCollectedBooking_returns200KeepsCollectionAndRevenueSeesIt`; `RevenueCancelledCollectedTest#case03_…`; `TripBookingEdgeIntegrationTests#qaAudit14FailedCases_…` | Admin hủy chuyến đã thu → 200; giữ collectedRevenue=220.000, tách cancelledCollected* |
-| TC-CON-01 | PASS | `PostgresConcurrencyIntegrationTest#tenConcurrentBookingRequestsForOneSeat_exactlyOneSucceeds`; `PostgresSchemaIntegrationTest#twoThreadsHoldSameSeatOnPostgres_exactlyOneCommits`; `Sprint2BookingDriverDashboardTests#fullSprint2Flow_…` | PostgreSQL 16 Testcontainers: đúng 1 commit, còn lại `uk_tickets_active_seat`; H2 1×200 + 1×409 |
-| TC-CON-02 | PASS | `PostgresConcurrencyIntegrationTest#tenConcurrentBookingRequestsForOneSeat_exactlyOneSucceeds` | 10 thread cùng 1 ghế trên PostgreSQL 16: 1 thành công, 9 bị chặn, 0 ghế trùng |
-| TC-DB-01 | PASS | `PostgresSchemaIntegrationTest#ukTicketsActiveSeat_blocksSecondActiveTicketOnSameSeat`; `#flywayV1ToV8_appliesAllMigrationsOnRealPostgres` | Unique index `uk_tickets_active_seat` + Flyway V1..V8 trên PostgreSQL 16 thật |
-| TC-DB-02 | PASS | `PostgresTriggerIntegrationTest#allFiveV7TriggersAreInstalledOnPostgres` (+ 6 test từng trigger `trg…`) | Cả 5 trigger V7 được cài và từ chối vi phạm trên PostgreSQL 16 (7 test) |
-| TC-SEC-01 | PASS | `AuthRbacNegativeIntegrationTests#rbacAndTokenGuards_enforce401And403AcrossRolesAndTenants` | GET `/me`, `/me/driver-trips`, `/bus-companies/{id}/trips` không token → 401 |
-| TC-SEC-02 | PASS | `AuthRbacNegativeIntegrationTests#rbacAndTokenGuards_enforce401And403AcrossRolesAndTenants` | Khách/driver gọi API admin, admin công ty A gọi công ty B → 403 |
-| TC-SEC-03 | PASS | `BookingCancelEdgeIntegrationTests#cancelBookingOfAnotherCustomer_returns404AndDoesNotChangeData` | Khách 2 hủy đơn khách 1 → 404, đơn giữ CONFIRMED; test v4 chỉ phủ nhánh cancel |
-| TC-SEC-04 | PASS | `DriverServiceImplTest#updateTripStatus_startWithoutAccepting_throwsConflict`; `AuthRbacNegativeIntegrationTests#rbacAndTokenGuards_…`; `TripDepartureRulesIntegrationTests#departBeforeDriverAcceptsAssignment_returnsConflict`; `DriverServiceImplTest#updateMyDriverProfile_editingLicenseFields_throwsForbidden` | Evidence = đọc code service (`findActiveForDriverAndTrip` → 404) + test lân cận (RBAC 403, 409 trước accept); **không có test v4 riêng** cho "tài xế khác thao tác chuyến không phân công" (chỉ có trong test tay review gốc); giữ PASS theo hành vi service baseline |
-| TC-SEC-05 | PASS | `PublicTripResponseSecurityTest#publicSearch_hasNoDriverWageInAnyItem`; `#publicDetail_hasNoDriverWageOrInternalActorIdsIncludingSeats`; `#adminTripDetail_keepsDriverWageAndAssignment`; `TripServiceImplTest#getPublicTrip_omitsInternalDriverWage` | Public API không có `driverWage`/`assignedBy`/`cancelledBy`/`collectedBy`/`driverPhone`; admin detail/list vẫn có `driverWage` |
-| TC-SEC-06 | PASS | `SecurityProfileConfigTest#prod_withoutSecret_failsFastWithIllegalState`; `#prod_withPublicPlaceholderSecret_failsFast`; `JwtServiceTest#constructor_blankSecretOutsideDevTest_failsFastWithIllegalState`; `#constructor_publicPlaceholderSecretOutsideDevTest_failsFast` | Placeholder/thiếu secret ngoài dev/test → fail-fast; dev/test ephemeral; seed bật mặc định là thiết kế (không phải bug) |
-| TC-OVL-01 | PASS | `TripAssignmentOverlapIntegrationTests#assignSameVehicleOverlappingScheduledTrip_returnsConflict`; `#assignSameDriverOverlappingScheduledTrip_returnsConflict`; `TripServiceImplTest#publishTrip_overlappingVehicleSchedule_throwsConflict` | Gán xe/tài xế trùng giờ chuyến SCHEDULED → 409 (cả 2 nhánh) |
-| TC-OVL-02 | PASS | `TripAssignmentOverlapIntegrationTests#twoDraftsSameWindowCanBothBeAssigned_thenOnlyOnePublishes`; `TripPublishConflictIntegrationTests#concurrentPublishOfTwoOverlappingDrafts_exactlyOneSucceeds`; `TripPublishIdempotencyTest#case08_concurrentPublishOfTwoOverlappingDrafts_exactlyOneSucceedsOneGets409` | 2 DRAFT trùng giờ assign cả 2 OK; publish chuyến 2 → 409 vẫn DRAFT; concurrent → đúng 1 SCHEDULED |
-| TC-OVL-03 | PASS | `TripAssignmentOverlapIntegrationTests#updateDraftScheduleIntoOverlap_returnsConflictAndKeepsOldTimes`; `#updateDraftScheduleToFreeSlot_thenPublishSucceeds`; `TripServiceImplTest#updateTrip_assignedDraftShiftedIntoOverlap_throwsConflict` | Dời giờ draft đã gán vào khung trùng → 409 giữ giờ cũ; khung trống rồi publish → 200 |
-| TC-VAL-01 | PASS | `TripBookingEdgeIntegrationTests#routeVehicleProfileAndBookingEdgeValidations`; `#qaAudit14FailedCases_endToEndRegression`; `CreateBookingRequestValidatorTest#contactPhone_missingOrBlank_rejectedByNotBlank`; `TripCancelValidationIntegrationTests#case13_cancelTripWithEmptyObject_returns400` | Evidence = đọc code/baseline `@Valid @NotBlank` + test lân cận chuỗi trường rỗng/invalid trả 400; **không có test v4 riêng** cho "contactName rỗng"/"body rỗng" trên POST `/me/bookings`; giữ PASS theo hành vi baseline |
-| TC-VAL-02 | PASS | `BookingServiceImplTest#createBooking_duplicateSeatIdsInSameRequest_throwsBadRequest`; `TripBookingEdgeIntegrationTests#routeVehicleProfileAndBookingEdgeValidations` | Trùng ghế trong đơn → 400 (unit + HTTP); ghế chuyến khác và 9 hành khách chứng minh bằng đọc code baseline (`BookingServiceImpl:133-134`, `@Size(max=8)`) — **không có test v4 riêng**; giữ PASS |
-| TC-VAL-03 | PASS | `CreateBookingRequestValidatorTest#contactPhone_rejectsMalformedValues`; `BookingPhoneValidationIntegrationTests#bookingWithGarbagePhone_returns400FieldErrorAndLeavesSeatFree`; `#bookingWithGarbagePhoneAndBookedSeat_stillReturns400Not409`; `BookingServiceImplTest#createBooking_contactPhoneOnlyDashes_throwsBadRequest` | SĐT `---` → 400 "Số điện thoại không hợp lệ" (không còn 409 trùng ghế), ghế còn trống; validator 24 execution |
-| TC-VAL-04 | PASS | `DriverServiceImplTest#collectPayment_zeroOrNegativeAmount_rejectedByValidation`; `PaymentCollectionConcurrencyTests#collectPayment_amountBelowFare_throwsConflictAndInsertsNoCollection` | amount 0/-1 → 400; thu dưới giá (1.000đ vé 220.000đ) → 409 (D6), không tạo collection |
-| TC-VAL-05 | PASS | `PaymentCollectionConcurrencyTests#collectPayment_repeatSameFare_isIdempotentAndDifferentAmountConflicts`; `DriverServiceImplTest#collectPayment_amountDiffersFromFare_throwsConflictAndCreatesNothing`; `#collectPayment_alreadyCollectedSameAmount_isIdempotentWithSameId` | **Đổi kỳ vọng theo D6**: 409 khi `amount != fare`; idempotent 200 khi đúng số tiền (bỏ ngoại lệ ghi lệch 1.000đ) |
-| TC-VAL-06 | PASS | `TripCancelValidationIntegrationTests#case12_cancelTripWithoutBody_returns400AndKeepsTripOpen`; `#case13_cancelTripWithEmptyObject_returns400`; `#case13b_cancelTripWithBlankReason_returns400`; `#case14_cancelTripWithReason500Chars_returns200AndCancelsTrip`; `TripServiceImplTest#cancelTrip_nullOrBlankReason_throwsBadRequest` | Hủy chuyến: không body/`{}`/rỗng/501 ký tự → 400 (vẫn DRAFT); 500 ký tự → 200 CANCELLED |
-| TC-VAL-07 | PASS | `GlobalExceptionHandlerTest#handleBadInput_missingServletRequestParam_returns400BadRequest`; `#handleNotFound_noResourceFound_returns404NotFound`; `#handleMethodNotAllowed_returns405MethodNotAllowed`; `#handleUnhandled_returns500WithGenericMessage` | Thiếu params → 400, URL lạ → 404, sai method → 405; 5xx log ERROR có requestId, sanitize PII |
-| TC-VAL-08 | PASS | `TripDepartureRulesIntegrationTests#departMoreThanSixtyMinutesEarly_returnsConflictAndStaysScheduled`; `#departWithinSixtyMinuteWindow_succeedsAndRecordsActualDeparture`; `#actualAtMoreThanOneMinuteInFuture_returnsBadRequest` | Xuất bến sớm > 60' → 409; trong 60' → 200 ghi actualDepartureAt; actualAt tương lai > 1' → 400 |
-| TC-VAL-09 | PASS | `TripPublishIdempotencyTest#case05_publishFirstTimeWith2ActiveTickets_availableSeatsIs2`; `#case06_publishSecondTime_keepsAvailableSeats2DoesNotResetTo4`; `#publishViaHttp_returnsLiveAvailableSeats`; `TripServiceImplTest#publishTrip_idempotentOnScheduledTripWithBookedSeats_…` | Publish lại giữ availableSeats live (2, không reset về 4) — BUG-11; cancel/hold hết hạn mở ghế |
-| TC-VAL-10 | PASS | `BookingHoldConfirmIntegrationTests#confirmAfterTripDeparted_returnsConflictAndKeepsData`; `#confirmWhenTripCancelled_returnsConflict`; `BookingServiceImplTest#confirmBooking_tripAlreadyInProgress_throwsConflict`; `#confirmAfterHoldExpired_returnsConflictAndReleasesSeat` | Confirm sau xuất bến / chuyến IN_PROGRESS-CANCELLED / quá holdExpiresAt → 409, dữ liệu không đổi |
-| TC-VAL-11 | PASS | `VehicleServiceImplTest#createVehicle_duplicatePlate_throwsConflict`; `TripBookingEdgeIntegrationTests#routeVehicleProfileAndBookingEdgeValidations` | Biển số trùng → 409 (BR-21); biển số rỗng/capacity <= 0 → 400 |
-| TC-EXP-01 | PASS | `BookingHoldConfirmIntegrationTests#confirmAfterHoldExpired_returnsConflictAndReleasesSeat`; `BookingExpiryPolicyIntegrationTests#confirmExactlyAtHoldExpiry_isRejected`; `#expiredBookingCannotBeConfirmedEvenAfterManualStatusHolding`; `#newHold_getsFiveMinuteExpiryWindow` | Giữ chỗ 5' (240–300s); quá hạn/đúng lúc hết hạn → 409, EXPIRED, ghế mở |
-| TC-EXP-02 | PASS | `BookingHoldConfirmIntegrationTests#confirmAfterHoldExpired_returnsConflictAndReleasesSeat`; `BookingExpiryPolicyIntegrationTests#expiredHoldIsAutoExpiredWhenNewBookingArrivesOnSameSeat`; `BookingCancelRulesIntegrationTests#case08_cancelBookingExpired_returns409` | Ghế hết hạn mở lại cho khách khác; hủy đơn EXPIRED → 409 |
-| TC-EXP-01b | PASS | `BookingHoldConfirmIntegrationTests#confirmAfterHoldExpired_returnsConflictAndReleasesSeat`; `BookingExpiryPolicyIntegrationTests#confirmExactlyAtHoldExpiry_isRejected`; `#expiredBookingCannotBeConfirmedEvenAfterManualStatusHolding` | DB còn HOLDING nhưng holdExpiresAt đã qua → confirm 409 → EXPIRED (không phụ thuộc lazy expire) |
-| TC-UI-01 | PASS | FE-User: `login-form.test.tsx`, `trips-store.test.ts`, `trips-page.test.tsx` | Đăng nhập lưu token, tìm theo bookingCode, render danh sách; E2E luồng 1 PASS |
-| TC-UI-02 | PASS | FE-User: `to-trip.test.ts`, `trip-card.view-status.test.tsx`, `trips-store.confirm.test.ts`, `use-countdown.test.ts`, `trips-page.expired.test.tsx` | viewStatus EXPIRED ưu tiên, countdown, actionError role=alert; E2E: xem ghi chú §5.1 |
-| TC-UI-03 | PASS | FE-User: `to-trip-payment.test.ts`, `to-trip.test.ts` | CANCELLED+collected>0 → "Đã hủy · đã thu … · chờ hoàn", canCancel=false; E2E: luồng 2 SKIP có annotation (§5.1) |
-| TC-UI-04 | PASS | FE-Driver: `schedule-board.test.tsx`, `trip-card.test.tsx`, `assignment-panel.test.tsx`, `incident-modal.error.test.tsx`, `use-operate-trip.incident.test.ts` | Hành vi lịch chạy giữ nguyên + lỗi báo sự cố hiện trên modal; E2E luồng 4 PASS |
-| TC-UI-05 | PASS | FE-Admin: `summary-cards.collected.test.tsx`, `map-report.test.ts`, `get-revenue-overview.test.ts` | Thẻ thực thu = collectedRevenue/collectedTickets, dòng chờ hoàn; E2E luồng 3 PASS |
-
-### 5.1. Ghi chú về các ca E2E / có ngoại lệ
-
-- **E2E Playwright full-stack thật** (BE 8080 + 3 FE static + seed demo, `temp/v4-log/R3-e2e.log`, FINAL 21:05, `E2E_EXIT=0`): **PARTIAL 4/5 PASS + 1 SKIP có annotation** — **không tuyên bố 5/5**. Luồng 2 (vé đã hủy sau khi thu hiển thị "chờ hoàn") bị **SKIP** vì seed không có đơn CANCELLED đã thu tiền của customer1 (không fake dữ liệu); luồng 1, 3, 4, 5 PASS. Các ca `TC-UI-01..05` vì vậy chứng minh chủ yếu bằng component test + E2E từng luồng; ca `TC-UI-03` có component test 9 case nhưng E2E luồng 2 là SKIP.
-- **TC-VAL-05**: đổi kỳ vọng theo D6 (409 khi `amount != fareAmount`; idempotent khi đúng số tiền) — không còn cho phép ghi lệch 1.000đ.
-- **TC-SEC-04 / TC-VAL-01 / TC-VAL-02**: evidence = đọc code/baseline + test lân cận; **không có test v4 riêng** cho kịch bản review gốc (tài xế khác thao tác chuyến không phân công; contactName rỗng/body rỗng trên POST `/me/bookings`; ghế chuyến khác/9 hành khách) — giữ PASS theo hành vi baseline không đổi, ghi rõ để không hiểu nhầm là đã có test riêng.
-
-## 6. Kết quả đo thật sau R3 (4 repo)
-
-- **BE**: `sh ./mvnw -q test` → **50 suite chạy / 347 lượt test, 0 fail / 0 error / 0 skip** (`temp/v4-log/R3-test-be.log`, EXIT=0). Riêng PostgreSQL 16 Testcontainers (Docker thật): `PostgresSchemaIntegrationTest` (4) + `PostgresTriggerIntegrationTest` (7) + `PostgresConcurrencyIntegrationTest` (1) + `PaymentCollectionConcurrencyTests` (4) = **16 test PASS, 0 skip** (`temp/v4-log/R3-postgres.log`).
-- **FE**: FE-User **82 file / 448 test**, FE-Admin **101 file / 590 test**, FE-Driver **61 file / 432 test** (tổng 1.470) — `tsc` / `lint` / `test` / `build` 0 lỗi. Báo cáo: `ViVuViet-frontend-user/docs/testing/execution-report.md`, `ViVuViet-frontend-admin/docs/testing/execution-report.md`, `ViVuViet-frontend-driver/docs/testing/execution-report.md`; BE: `tests/report/execution-report.md`.
-- **Mutation test**: **20/20 KILLED (0 survived)** (`temp/v4-mutation-log.tsv`).
-- **E2E Playwright full-stack thật**: **PARTIAL 4/5 PASS + 1 SKIP có annotation** (luồng 2 — seed không có đơn CANCELLED đã thu tiền), `E2E_EXIT=0` (`temp/v4-log/R3-e2e.log`).
-- **BUG**: **11/11 BUG FIXED** (`temp/v4-bug-status.tsv`); **5/5 AC RTM có test** (`docs/REQUIREMENTS_TRACEABILITY.md`); **45/45 ca review PASS** (trong đó 17 ca Fail cũ chuyển PASS); **0 bug chức năng mở**.
+- **11/11** nhóm lỗi trọng điểm (cùng toàn bộ `BUG-012..025` trong `tests/report/bug-report.md`) đã được xử lý và có test tự động khóa hồi quy.
+- **17/17** ca từng lỗi đã đạt (`TC-VAL-05` đổi kỳ vọng theo quy tắc thu đúng giá vé).
+- **5/5** tiêu chí chấp nhận (AC) trên RTM trước chỉ kiểm thử thủ công nay đã có test tự động.
+- **16/16** ca Testcontainers PostgreSQL 16 đạt thực tế, không bỏ qua.
+- **45/45** hạng mục rà soát đều có kết luận và phạm vi rõ ràng.
