@@ -1,43 +1,56 @@
 # Báo Cáo Thực Thi Kiểm Thử (Test Execution Report)
 
-- **Ngày thực thi:** 20/12/2026
+- **Ngày thực thi:** 21/12/2026 (cập nhật v4)
 - **Môi trường:** Java 17, Spring Boot 4.1.2, Hibernate 7.4, PostgreSQL 16 (Docker) & H2 PG-compatibility (Surefire)
-- **Lệnh kiểm chứng:** `./mvnw test -B`
+- **Lệnh kiểm chứng:** `sh ./mvnw -q test` (tương đương `./mvnw test -B`; `mvnw` ở mode 100644) — kết quả mới nhất: **209/209 PASS**
 
 ---
 
-## 1. Kết quả Kiểm thử Tự động (Maven Surefire — 27 Test Suites / 141 Test Cases)
+## 1. Kết quả Kiểm thử Tự động (Maven Surefire — 38 Test Suites / 209 Test Cases, v4)
 
-| # | Test Suite | Loại | Số ca (`@Test`) | Pass | Fail | Error | Skipped |
-|---|---|---|---:|---:|---:|---:|---:|
-| 1 | `NormalizationUtilsTest` | Unit (Util) | 7 | 7 | 0 | 0 | 0 |
-| 2 | `JwtServiceTest` | Unit (Security) | 8 | 8 | 0 | 0 | 0 |
-| 3 | `FarePricingStrategyTest` | Unit (Pattern) | 2 | 2 | 0 | 0 | 0 |
-| 4 | `BookingViewFilterRegistryTest` | Unit (Pattern) | 8 | 8 | 0 | 0 | 0 |
-| 5 | `TripHistoryEventListenerTest` | Unit (Observer) | 2 | 2 | 0 | 0 | 0 |
-| 6 | `GlobalExceptionHandlerTest` | Unit (Exception) | 6 | 6 | 0 | 0 | 0 |
-| 7 | `AuthServiceImplTest` | Unit (Service) | 11 | 11 | 0 | 0 | 0 |
-| 8 | `ProfileServiceImplTest` | Unit (Service) | 8 | 8 | 0 | 0 | 0 |
-| 9 | `AreaServiceImplTest` | Unit (Service) | 3 | 3 | 0 | 0 | 0 |
-| 10 | `RouteServiceImplTest` | Unit (Service) | 7 | 7 | 0 | 0 | 0 |
-| 11 | `TripServiceImplTest` | Unit (Service) | 15 | 15 | 0 | 0 | 0 |
-| 12 | `BookingServiceImplTest` | Unit (Service) | 11 | 11 | 0 | 0 | 0 |
-| 13 | `CompanyCustomerServiceImplTest` | Unit (Service) | 4 | 4 | 0 | 0 | 0 |
-| 14 | `VehicleServiceImplTest` | Unit (Service) | 10 | 10 | 0 | 0 | 0 |
-| 15 | `CompanyDriverServiceImplTest` | Unit (Service) | 6 | 6 | 0 | 0 | 0 |
-| 16 | `DriverServiceImplTest` | Unit (Service) | 7 | 7 | 0 | 0 | 0 |
-| 17 | `DashboardServiceImplTest` | Unit (Service) | 3 | 3 | 0 | 0 | 0 |
-| 18 | `RevenueServiceImplTest` | Unit (Service) | 3 | 3 | 0 | 0 | 0 |
-| 19 | `CompanyAdminServiceImplTest` | Unit (Service) | 6 | 6 | 0 | 0 | 0 |
-| 20 | `CompanyIncidentServiceImplTest` | Unit (Service) | 6 | 6 | 0 | 0 | 0 |
-| 21 | `ViVuVietApplicationTests` | Smoke / Context | 1 | 1 | 0 | 0 | 0 |
-| 22 | `AuthAndTripIntegrationTests` | Integration (Sprint 1) | 1 | 1 | 0 | 0 | 0 |
-| 23 | `Sprint2BookingDriverDashboardTests` | Integration (Sprint 2 + Concurrency) | 1 | 1 | 0 | 0 | 0 |
-| 24 | `Sprint3AdminAndIncidentIntegrationTests` | Integration (Sprint 3) | 1 | 1 | 0 | 0 | 0 |
-| 25 | `AuthRbacNegativeIntegrationTests` | Integration (RBAC 401/403 Negative) | 1 | 1 | 0 | 0 | 0 |
-| 26 | `TripBookingEdgeIntegrationTests` | Integration (Edge & 14 QA Regression Cases) | 2 | 2 | 0 | 0 | 0 |
-| 27 | `DriverIncidentLifecycleIntegrationTests` | Integration (Driver & Incident Lifecycle) | 1 | 1 | 0 | 0 | 0 |
-| | **TỔNG CỘNG** | **27 Test Suites (14/14 ServiceImpl covered)** | **141** | **141 (100%)** | **0** | **0** | **0** |
+Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương đương `./mvnw test -B` vì `mvnw` lưu mode 100644): **209/209 PASS, 0 fail, 0 error, 0 skipped** (log `temp/v4-log/R2-test-be-huy.log`).
+
+| # | Test Suite | Số ca (`@Test`) | Pass | Fail | Error | Skipped |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | `TripServiceImplTest` | 15 | 15 | 0 | 0 | 0 |
+| 2 | `JwtServiceTest` | 13 | 13 | 0 | 0 | 0 |
+| 3 | `AuthServiceImplTest` | 11 | 11 | 0 | 0 | 0 |
+| 4 | `BookingHoldConfirmIntegrationTests` | 11 | 11 | 0 | 0 | 0 |
+| 5 | `BookingServiceImplTest` | 11 | 11 | 0 | 0 | 0 |
+| 6 | `GlobalExceptionHandlerTest` | 10 | 10 | 0 | 0 | 0 |
+| 7 | `VehicleServiceImplTest` | 10 | 10 | 0 | 0 | 0 |
+| 8 | `TripAssignmentOverlapIntegrationTests` | 9 | 9 | 0 | 0 | 0 |
+| 9 | `BookingViewFilterRegistryTest` | 8 | 8 | 0 | 0 | 0 |
+| 10 | `ProfileServiceImplTest` | 8 | 8 | 0 | 0 | 0 |
+| 11 | `DriverServiceImplTest` | 7 | 7 | 0 | 0 | 0 |
+| 12 | `NormalizationUtilsTest` | 7 | 7 | 0 | 0 | 0 |
+| 13 | `PostgresTriggerIntegrationTest` | 7 | 7 | 0 | 0 | 0 |
+| 14 | `RouteServiceImplTest` | 7 | 7 | 0 | 0 | 0 |
+| 15 | `CompanyAdminServiceImplTest` | 6 | 6 | 0 | 0 | 0 |
+| 16 | `CompanyDriverServiceImplTest` | 6 | 6 | 0 | 0 | 0 |
+| 17 | `CompanyIncidentServiceImplTest` | 6 | 6 | 0 | 0 | 0 |
+| 18 | `RequestCorrelationFilterTest` | 6 | 6 | 0 | 0 | 0 |
+| 19 | `SecurityProfileConfigTest` | 6 | 6 | 0 | 0 | 0 |
+| 20 | `BookingExpiryPolicyIntegrationTests` | 5 | 5 | 0 | 0 | 0 |
+| 21 | `TripDepartureRulesIntegrationTests` | 5 | 5 | 0 | 0 | 0 |
+| 22 | `AuthDemoSeedTest` | 4 | 4 | 0 | 0 | 0 |
+| 23 | `CompanyCustomerServiceImplTest` | 4 | 4 | 0 | 0 | 0 |
+| 24 | `PostgresSchemaIntegrationTest` | 4 | 4 | 0 | 0 | 0 |
+| 25 | `AreaServiceImplTest` | 3 | 3 | 0 | 0 | 0 |
+| 26 | `DashboardServiceImplTest` | 3 | 3 | 0 | 0 | 0 |
+| 27 | `RevenueServiceImplTest` | 3 | 3 | 0 | 0 | 0 |
+| 28 | `FarePricingStrategyTest` | 2 | 2 | 0 | 0 | 0 |
+| 29 | `TripBookingEdgeIntegrationTests` | 2 | 2 | 0 | 0 | 0 |
+| 30 | `TripHistoryEventListenerTest` | 2 | 2 | 0 | 0 | 0 |
+| 31 | `AuthAndTripIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
+| 32 | `AuthRbacNegativeIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
+| 33 | `DriverIncidentLifecycleIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
+| 34 | `PostgresConcurrencyIntegrationTest` | 1 | 1 | 0 | 0 | 0 |
+| 35 | `Sprint2BookingDriverDashboardTests` | 1 | 1 | 0 | 0 | 0 |
+| 36 | `Sprint3AdminAndIncidentIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
+| 37 | `TripPublishConflictIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
+| 38 | `ViVuVietApplicationTests` | 1 | 1 | 0 | 0 | 0 |
+| | **TỔNG CỘNG** | **38 Test Suites (21 unit + 8 integration + 9 root/config/PG)** | **209** | **209 (100%)** | **0** | **0** | **0** |
 
 ---
 
@@ -46,6 +59,7 @@
 | Hạng mục | Kết quả | Ghi chú |
 |---|---|---|
 | Flyway `V1..V8` trên PostgreSQL 16 sạch | **PASS** | 22 bảng, 5 triggers, 1 partial unique index tạo không lỗi |
+| Testcontainers `postgres:16-alpine` (v4) | **PASS** | 12 ca `@Test` (`PostgresSchemaIntegrationTest` 4, `PostgresTriggerIntegrationTest` 7, `PostgresConcurrencyIntegrationTest` 1), chạy thật trên Docker, 0 skipped |
 | Hibernate `spring.jpa.hibernate.ddl-auto=validate` | **PASS** | 100% Entity khớp schema SQL |
 | Admin FE (`ViVuViet-frontend-admin`) — 8/8 màn hình | **PASS** | Dashboard 1-API, Doanh thu 1-API, Tuyến, Chuyến + Sự cố (`OPEN → IN_PROGRESS → RESOLVED`), Đặt vé, Xe, Tài xế, Khách hàng |
 | Customer FE (`ViVuViet-frontend-user`) — Tìm chuyến & Đặt vé | **PASS** | Khớp query params camelCase & luồng đặt/hủy vé |
