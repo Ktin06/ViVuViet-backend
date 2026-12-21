@@ -109,13 +109,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<BaseResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        String msg = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : "";
+        String msg = ex.getMostSpecificCause() != null && ex.getMostSpecificCause().getMessage() != null
+                ? ex.getMostSpecificCause().getMessage()
+                : "";
         if (msg.contains("uk_tickets_active_seat")) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Một hoặc nhiều ghế đã có người giữ hoặc đặt"));
         }
+        if (msg.contains("contact_phone") || msg.contains("passenger_phone")
+                || msg.contains("uk_users_phone") || msg.contains("ck_users_phone")) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(BaseResponse.error(ApplicationCode.INPUT_INVALID, "Số điện thoại không hợp lệ"));
+        }
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(BaseResponse.error(ApplicationCode.USER_EXITS, "Dữ liệu bị trùng lặp hoặc vi phạm ràng buộc toàn vẹn"));
+                .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Dữ liệu không hợp lệ"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

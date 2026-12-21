@@ -241,8 +241,84 @@ class BookingServiceImplTest {
 
         assertThatThrownBy(() -> bookingService.createBooking(customer, req))
                 .isInstanceOf(ApplicationException.class)
+                .hasMessage("Số điện thoại liên hệ không hợp lệ")
                 .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
                 .isEqualTo(400);
+    }
+
+    @Test
+    void createBooking_contactPhoneWithSpacesOrDots_throwsBadRequestWithPhoneMessage() {
+        CreateBookingRequest spaced = buildRequest(seatA1.getId());
+        spaced.setContactPhone("0912 345 678");
+        assertThatThrownBy(() -> bookingService.createBooking(customer, spaced))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessage("Số điện thoại liên hệ không hợp lệ")
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(400);
+
+        CreateBookingRequest dotted = buildRequest(seatA1.getId());
+        dotted.setContactPhone("0912.345.678");
+        assertThatThrownBy(() -> bookingService.createBooking(customer, dotted))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessage("Số điện thoại liên hệ không hợp lệ")
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void createBooking_contactPhoneTooLong_throwsBadRequest() {
+        CreateBookingRequest req = buildRequest(seatA1.getId());
+        req.setContactPhone("09123456789012345");
+
+        assertThatThrownBy(() -> bookingService.createBooking(customer, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessage("Số điện thoại liên hệ không hợp lệ")
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void createBooking_passengerPhoneGarbage_throwsBadRequest() {
+        CreateBookingRequest req = buildRequest(seatA1.getId());
+        req.getPassengers().get(0).setPassengerPhone("abc");
+
+        assertThatThrownBy(() -> bookingService.createBooking(customer, req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessage("Số điện thoại hành khách không hợp lệ")
+                .extracting(ex -> ((ApplicationException) ex).getHttpStatus().value())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void createBooking_validPhoneWithPlusPrefix_isSavedAsIsAndSeatHeld() {
+        when(tripRepository.findPublishedTripByIdForUpdate(trip.getId())).thenReturn(Optional.of(trip));
+        when(bookingRepository.findExpiredHolds(eq(trip.getId()), eq(BookingStatus.HOLDING), any()))
+                .thenReturn(List.of());
+        when(tripSeatRepository.findAllByTripIdOrderByRowNoAscColumnNoAsc(trip.getId()))
+                .thenReturn(List.of(seatA1));
+        when(ticketRepository.findAllByTripIdAndStatuses(eq(trip.getId()), any())).thenReturn(List.of());
+        when(farePricingStrategy.calculateSeatFare(trip, seatA1)).thenReturn(120_000L);
+        when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(inv -> {
+            Booking b = inv.getArgument(0);
+            b.setId(UUID.randomUUID());
+            return b;
+        });
+        when(ticketRepository.saveAllAndFlush(any())).thenAnswer(inv -> {
+            @SuppressWarnings("unchecked")
+            List<Ticket> list = inv.getArgument(0);
+            list.forEach(t -> t.setId(UUID.randomUUID()));
+            return list;
+        });
+
+        CreateBookingRequest req = buildRequest(seatA1.getId());
+        req.setContactPhone("+84912345678");
+        req.setContactEmail("a@test.vn");
+
+        BookingResponse res = bookingService.createBooking(customer, req);
+
+        assertThat(res.getContactPhone()).isEqualTo("+84912345678");
+        assertThat(res.getStatus()).isEqualTo(BookingStatus.HOLDING);
+        verify(bookingRepository).saveAndFlush(any(Booking.class));
     }
 
     @Test
