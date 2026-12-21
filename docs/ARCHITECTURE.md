@@ -69,11 +69,11 @@ flowchart TD
 - Hệ thống áp dụng duy nhất chiến lược giá gốc này (không có lớp phụ thu ngày lễ hay biến cấu hình `app.pricing.strategy`). Hành vi được khóa bằng `PricingStrategySelectionIntegrationTest` (context chỉ có 1 bean `TripFarePricingStrategy`) và `FarePricingStrategyTest`.
 - Thu tiền mặt (`DriverServiceImpl.collectPayment`) bắt buộc `collectedAmount == tickets.fare_amount` (BR-17); lệch giá → `409 Conflict`, không ghi khoản thu.
 
-## 5. Residual risk & tech debt
+## 5. Rủi ro còn lại và nợ kỹ thuật
 
-- **JWT secret**: ngoài `dev`/`test`, thiếu/placeholder `AUTH_JWT_SECRET` → fail-fast khi khởi tạo `JwtService`; `compose.yaml` dùng `${AUTH_JWT_SECRET:?AUTH_JWT_SECRET is required}`. Ở `dev`/`test` secret rỗng → khóa ephemeral trong RAM (token mất hiệu lực khi restart).
-- **Seed data không phải bug**: `DemoDataSeeder` bật mặc định ở mọi môi trường (`app.seed.demo-data=${APP_SEED_DEMO_DATA:true}`, `matchIfMissing=true`) để phục vụ demo như `origin/main`; chỉ tắt khi đặt tường minh `APP_SEED_DEMO_DATA=false` (như `application-test.properties`, profile `test` loại seeder bằng `@Profile("!test")`).
-- **Token localStorage ở 3 FE / JWT tự viết** (F-18): không đổi sang httpOnly cookie trong v4; ghi nhận tech-debt, kế hoạch chuyển cookie httpOnly + CSP ở phase sau.
-- **`listCompanyBookings` / `TripServiceImpl`** (F-19/F-20): nhiều count query và file lớn; không refactor trong v4, ghi tech-debt; mọi thay đổi sau này phải giữ test regression xanh.
-- **Login throttle in-memory** (`LoginAttemptService`, F-14): theo process; deploy nhiều instance cần chuyển sang store chia sẻ (Redis) — ngoài phạm vi v4.
-- **Hoàn tiền thủ công** (D7/BR-12): chưa có bảng refund; báo cáo tách `cancelledCollectedRevenue`/`cancelledCollectedTickets` để đối soát.
+- **Khóa ký JWT (`AUTH_JWT_SECRET`):** Ngoài hai profile `dev` và `test`, nếu thiếu hoặc dùng chuỗi mẫu mặc định, ứng dụng dừng ngay khi khởi tạo `JwtService`; `compose.yaml` bắt buộc biến `${AUTH_JWT_SECRET:?AUTH_JWT_SECRET is required}`. Ở `dev` và `test`, nếu để trống sẽ tự sinh khóa tạm trong bộ nhớ (token mất hiệu lực khi khởi động lại).
+- **Dữ liệu mẫu mặc định (`DemoDataSeeder`):** Bật mặc định ở mọi môi trường (`app.seed.demo-data=${APP_SEED_DEMO_DATA:true}`, `matchIfMissing=true`) để phục vụ trình diễn; chỉ tắt khi cấu hình tường minh `APP_SEED_DEMO_DATA=false` (như `application-test.properties`, còn profile `test` loại seeder qua `@Profile("!test")`).
+- **Lưu trữ token phía client (`F-18`):** 3 ứng dụng Frontend hiện lưu JWT trong `localStorage`; kế hoạch ở giai đoạn tiếp theo sẽ chuyển sang cookie `httpOnly` kèm cấu hình CSP.
+- **Tối ưu truy vấn và tách nhỏ dịch vụ (`F-19`, `F-20`):** `listCompanyBookings` còn nhiều câu đếm và `TripServiceImpl` (~915 dòng) giữ nguyên trong V4 để tránh hồi quy; mọi thay đổi tái cấu trúc về sau phải giữ toàn bộ bộ kiểm thử hồi quy đạt chuẩn.
+- **Giới hạn đăng nhập theo bộ nhớ tiến trình (`LoginAttemptService`, `F-14`):** Bộ đếm lưu trong bộ nhớ của từng tiến trình; khi triển khai nhiều instance cần chuyển sang bộ nhớ dùng chung như Redis (ngoài phạm vi V4).
+- **Hoàn tiền thủ công (`BR-12`):** Chưa có bảng quản lý hoàn tiền; báo cáo tách riêng `cancelledCollectedRevenue` và `cancelledCollectedTickets` để kế toán đối soát.
