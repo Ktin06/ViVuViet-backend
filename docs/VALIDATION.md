@@ -12,7 +12,7 @@ Tài liệu ghi nhận bằng chứng kiểm chứng qua 3 Sprint cùng đợt r
 | **Testcontainers PostgreSQL 16** | `Postgres*IntegrationTest`, `PaymentCollectionConcurrencyTests` (`postgres:16-alpine`) | **16/16 ca PASS (`0` skip)** | Chạy thật Docker: Schema & Flyway `V1..V8` (`4` ca), Trigger V7 (`7` ca), Concurrency đặt ghế 10 luồng (`1` ca), Thu tiền đồng thời (`4` ca) |
 | **Mutation Testing** | Bộ kiểm thử đột biến nghiệp vụ trọng yếu | **20/20 KILLED (`0` survived)** | Khóa hồi quy các nhánh điều kiện giữ chỗ, hủy vé, thu tiền, trùng lịch, phân quyền và JWT |
 | **RTM 5 AC tự động** | `docs/REQUIREMENTS_TRACEABILITY.md` §4.3 | **5/5 AC có test tự động PASS** | `AC-14.1.2`, `AC-06.2.2`, `AC-10.1.3`, `AC-07.1.2`, `AC-06.1.2` |
-| **Kiểm thử chéo 3 Frontend** | Vitest + Playwright E2E | **244 file / 1.470 case FE PASS (`100%`)** + **E2E `4/5` PASS, `1` skip có chú thích** | FE-User `82/448`, FE-Admin `101/590` (`9/9` màn hình), FE-Driver `61/432`; xem báo cáo từng repo FE |
+| **Kiểm thử chéo 3 Frontend** | Vitest + Playwright E2E | **244 file / 1.471 case FE PASS (`100%`)** + **E2E `4/5` PASS, `1` skip có chú thích** | FE-User `82/449`, FE-Admin `101/590` (`9/9` màn hình), FE-Driver `61/432`; xem báo cáo từng repo FE |
 
 ---
 
