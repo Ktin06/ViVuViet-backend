@@ -362,26 +362,33 @@ class Sprint2BookingDriverDashboardTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.wsResponse.passengerTripStatus").value("PICKED_UP"));
 
-        // Collect 280,000đ (intentionally 20,000đ less than 300,000đ fare to test reconciliation mismatch!)
+        // TC-VAL-05 (D6/F-41): amount must equal fare (300,000đ) — 280,000đ is rejected with 409
         mockMvc.perform(post("/me/driver-trips/" + tripId + "/passengers/" + ticketId + "/collect-payment")
                         .header("Authorization", "Bearer " + driverToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"wsRequest\":{\"collectedAmount\":280000}}"))
+                .andExpect(status().isConflict());
+
+        // Collect exact fare 300,000đ -> 200
+        mockMvc.perform(post("/me/driver-trips/" + tripId + "/passengers/" + ticketId + "/collect-payment")
+                        .header("Authorization", "Bearer " + driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"wsRequest\":{\"collectedAmount\":300000}}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.wsResponse.collectedAmount").value(280000));
+                .andExpect(jsonPath("$.wsResponse.collectedAmount").value(300000));
 
         // Idempotent repeat with same amount -> 200
         mockMvc.perform(post("/me/driver-trips/" + tripId + "/passengers/" + ticketId + "/collect-payment")
                         .header("Authorization", "Bearer " + driverToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"wsRequest\":{\"collectedAmount\":280000}}"))
+                        .content("{\"wsRequest\":{\"collectedAmount\":300000}}"))
                 .andExpect(status().isOk());
 
         // Different amount -> 409 Conflict
         mockMvc.perform(post("/me/driver-trips/" + tripId + "/passengers/" + ticketId + "/collect-payment")
                         .header("Authorization", "Bearer " + driverToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"wsRequest\":{\"collectedAmount\":300000}}"))
+                        .content("{\"wsRequest\":{\"collectedAmount\":280000}}"))
                 .andExpect(status().isConflict());
 
         // Report incident (PASSENGER_NO_SHOW)
@@ -399,7 +406,7 @@ class Sprint2BookingDriverDashboardTests {
                 .andExpect(jsonPath("$.wsResponse.vehicle.id").value(vehicleId.toString()))
                 .andExpect(jsonPath("$.wsResponse.documents.length()").value(1));
 
-        // 6. Dashboard Overview 1-API & Revenue Overview 1-API (mismatchedTrips = 1, difference = -20000)
+        // 6. Dashboard Overview 1-API & Revenue Overview 1-API (collected == fare: no mismatch)
         LocalDate depDate = dep.toLocalDate();
         mockMvc.perform(get("/bus-companies/" + company.getId() + "/dashboard/overview")
                         .param("from", depDate.minusDays(1).toString())
@@ -408,7 +415,7 @@ class Sprint2BookingDriverDashboardTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.wsResponse.summary.totalTrips").value(1))
                 .andExpect(jsonPath("$.wsResponse.summary.confirmedTickets").value(1))
-                .andExpect(jsonPath("$.wsResponse.summary.actualCollected").value(280000))
+                .andExpect(jsonPath("$.wsResponse.summary.actualCollected").value(300000))
                 .andExpect(jsonPath("$.wsResponse.openIncidents.length()").value(1));
 
         mockMvc.perform(get("/bus-companies/" + company.getId() + "/reports/revenue/overview")
@@ -416,8 +423,8 @@ class Sprint2BookingDriverDashboardTests {
                         .param("to", depDate.plusDays(1).toString())
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.wsResponse.reconciliation.mismatchedTrips").value(1))
-                .andExpect(jsonPath("$.wsResponse.reconciliation.totals.difference").value(-20000));
+                .andExpect(jsonPath("$.wsResponse.reconciliation.mismatchedTrips").value(0))
+                .andExpect(jsonPath("$.wsResponse.reconciliation.totals.difference").value(0));
     }
 
     private String login(String identifier, String password) throws Exception {

@@ -213,7 +213,7 @@ class DriverServiceImplTest {
         when(driverProfileRepository.findActiveByUserId(user.getId())).thenReturn(Optional.of(profile));
         when(driverAssignmentRepository.findActiveForDriverAndTrip(profile.getId(), trip.getId()))
                 .thenReturn(Optional.of(assignment));
-        when(ticketRepository.findByIdAndTripId(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
+        when(ticketRepository.findByIdAndTripIdForUpdate(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
         when(ticketCollectionRepository.findById(ticket.getId())).thenReturn(Optional.empty());
         when(ticketCollectionRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
