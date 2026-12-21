@@ -150,7 +150,7 @@ public class GlobalExceptionHandler {
                 .body(BaseResponse.error(ApplicationCode.UNKNOWN_ERROR, "Đã xảy ra lỗi hệ thống"));
     }
 
-    static String sanitize(String message) {
+    public static String sanitize(String message) {
         if (message == null || message.isBlank()) {
             return "";
         }

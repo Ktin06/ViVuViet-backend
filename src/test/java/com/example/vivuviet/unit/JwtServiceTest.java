@@ -105,6 +105,47 @@ class JwtServiceTest {
         assertThat(serverWithPlaceholder.parseAndVerify(forgedToken)).isEmpty();
     }
 
+    @Test
+    void constructor_blankSecretOutsideDevTest_failsFastWithIllegalState() {
+        assertThatThrownBy(() -> new JwtService("", 3600, 14, new MockEnvironment(), objectMapper))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("AUTH_JWT_SECRET must be set");
+    }
+
+    @Test
+    void constructor_publicPlaceholderSecretOutsideDevTest_failsFast() {
+        String placeholder = "change-this-to-a-strong-secret-at-least-32-characters";
+        assertThatThrownBy(() -> new JwtService(placeholder, 3600, 14, new MockEnvironment(), objectMapper))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("AUTH_JWT_SECRET must be set");
+    }
+
+    @Test
+    void constructor_shortSecret31Bytes_rejectedAlsoOutsideDevTest() {
+        assertThatThrownBy(() -> new JwtService("a".repeat(31), 3600, 14, new MockEnvironment(), objectMapper))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at least 32 bytes");
+    }
+
+    @Test
+    void constructor_strongSecretInProdLikeEnvironment_signsAndVerifies() {
+        JwtService jwtService = new JwtService(VALID_SECRET, 3600, 14, new MockEnvironment(), objectMapper);
+        UUID userId = UUID.randomUUID();
+
+        String token = jwtService.generateAccessToken(userId, List.of("ROLE_CUSTOMER"));
+
+        assertThat(jwtService.parseAndVerify(token)).isPresent();
+    }
+
+    @Test
+    void ephemeralKey_differsBetweenInstances_tokensFromPreviousInstanceRejected() {
+        JwtService previousInstance = new JwtService("", 3600, 14, devEnvironment(), objectMapper);
+        JwtService restartedInstance = new JwtService("", 3600, 14, devEnvironment(), objectMapper);
+        String tokenFromPreviousRun = previousInstance.generateAccessToken(UUID.randomUUID(), List.of("ROLE_CUSTOMER"));
+
+        assertThat(restartedInstance.parseAndVerify(tokenFromPreviousRun)).isEmpty();
+    }
+
     private static String forgeHs256Jwt(UUID userId, String rawSecret) throws Exception {
         var enc = java.util.Base64.getUrlEncoder().withoutPadding();
         String header = enc.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
