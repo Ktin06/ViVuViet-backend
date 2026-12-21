@@ -59,6 +59,51 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleDataIntegrity_unknownConstraint_returns409GenericWithoutSeatOrLeak() {
+        DataIntegrityViolationException ex = new DataIntegrityViolationException(
+                "insert or update on table \"tickets\" violates foreign key constraint \"fk_unknown_col\"");
+
+        ResponseEntity<BaseResponse<Void>> res = handler.handleDataIntegrity(ex);
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(res.getBody()).isNotNull();
+        assertThat(res.getBody().getCode()).isEqualTo(ApplicationCode.UNKNOWN_ERROR.getCode());
+        assertThat(res.getBody().getCode()).isNotEqualTo(ApplicationCode.USER_EXITS.getCode());
+        assertThat(res.getBody().getMessage()).isEqualTo("Dữ liệu không hợp lệ");
+        assertThat(res.getBody().getMessage()).doesNotContainIgnoringCase("ghế");
+        assertThat(res.getBody().getMessage()).doesNotContain("tickets", "fk_unknown_col", "contact_phone");
+    }
+
+    @Test
+    void handleDataIntegrity_contactPhoneCheckConstraint_returns400InvalidInput() {
+        DataIntegrityViolationException ex = new DataIntegrityViolationException(
+                "new row for relation \"bookings\" violates check constraint \"ck_bookings_contact_phone_format\"");
+
+        ResponseEntity<BaseResponse<Void>> res = handler.handleDataIntegrity(ex);
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(res.getBody()).isNotNull();
+        assertThat(res.getBody().getCode()).isEqualTo(ApplicationCode.INPUT_INVALID.getCode());
+        assertThat(res.getBody().getMessage()).isEqualTo("Số điện thoại không hợp lệ");
+        assertThat(res.getBody().getMessage()).doesNotContainIgnoringCase("ghế");
+        assertThat(res.getBody().getMessage()).doesNotContain("bookings", "ck_bookings_contact_phone_format");
+    }
+
+    @Test
+    void handleDataIntegrity_usersPhoneUniqueConstraint_returns400InvalidPhone() {
+        DataIntegrityViolationException ex = new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"uk_users_phone\"");
+
+        ResponseEntity<BaseResponse<Void>> res = handler.handleDataIntegrity(ex);
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(res.getBody()).isNotNull();
+        assertThat(res.getBody().getCode()).isEqualTo(ApplicationCode.INPUT_INVALID.getCode());
+        assertThat(res.getBody().getMessage()).isEqualTo("Số điện thoại không hợp lệ");
+        assertThat(res.getBody().getMessage()).doesNotContain("uk_users_phone");
+    }
+
+    @Test
     void handleAccessDenied_returns403Forbidden() {
         ResponseEntity<BaseResponse<Void>> res = handler.handleAccessDenied(new AccessDeniedException("Denied"));
 
