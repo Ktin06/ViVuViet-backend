@@ -20,7 +20,7 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 | **Sprint 2** | **F5 (`2.3`)** Tổng quan, Doanh thu & Demo S2 | Dashboard Overview (1 API), Doanh thu & Đối soát thực thu (1 API), Test toàn trình + Concurrency Test + Docker Deploy | — | **Strategy** |
 | **Sprint 3** | **F6 (`3.1`)** Dashboard mở rộng & Quản lý Tài khoản Admin | Mở rộng khối `accountStats` (7 khối Dashboard), CRUD/Khóa/Mở khóa/Reset MK Admin nhà xe (Anti-Lockout + thu hồi `auth_sessions`) | `V1`, `V2`, `V5`, `V6` | **MVC**, **Repository** |
 | **Sprint 3** | **F7 (`3.2`)** Xử lý & Đóng Sự cố Chuyến xe | Mở rộng `trip_incidents`, nhúng `activeIncident`/`incidents[]` vào Trip API, nhận xử lý (`OPEN → IN_PROGRESS`) & đóng sự cố (`RESOLVED`) | `V8` | **MVC**, **Repository** |
-| **Sprint 3** | **3.3** Tích hợp 3 FE, Kiểm thử Hồi quy & Release | 27 Test Suites / 141 ca `@Test` (14/14 `ServiceImpl` + 7 Integration), GitHub Actions CI, Docker & Render Deploy | `V1` → `V8` | — |
+| **Sprint 3** | **3.3** Tích hợp 3 FE, Kiểm thử Hồi quy & Release | 54 file / 50 suite / 347 lượt thực thi (14/14 `ServiceImpl`, 16 ca PostgreSQL 16 Testcontainers & 20/20 Mutation), GitHub Actions CI, Docker & Render Deploy | `V1` → `V8` | — |
 
 ---
 
@@ -60,10 +60,10 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - Từ chối nếu `account_status != ACTIVE` (`USER_DEACTIVATE`, `403`).
    - Sinh cặp `accessToken` + `refreshToken`; chỉ lưu **SHA-256 hash** của `refreshToken` vào `auth_sessions`.
    - **Trả gộp** `tokenType`, `accessToken`, `refreshToken`, `expiresIn`, `user` (`MeResponse` kèm `authorities[]`) và `companies[]` (`MyCompanyResponse[]`) để cả 3 Frontend đăng nhập chỉ tốn **1 API**.
-2b. **Chống dò mật khẩu / Giới hạn đăng nhập sai (`BR-SEC-02`, F-14, F-MISS-04):**
+2b. **Chống dò mật khẩu / Giới hạn đăng nhập sai (`BR-SEC-02`, F-14):**
    - Áp dụng cho `POST /auth/login` (không áp dụng cho `/auth/register`, `/auth/refresh`). Khóa đếm = `identifier` (chữ thường, đã trim) + `"|"` + IP client (phần tử đầu của `X-Forwarded-For` nếu có, ngược lại `remoteAddr`).
    - Cấu hình `app.auth.login.max-failed` (mặc định **5**) và `app.auth.login.lock-minutes` (mặc định **15**). Sai quá ngưỡng trong 1 cửa sổ 15 phút → khóa 15 phút; mọi request kế tiếp (kể cả đúng mật khẩu) trả `429 Too Many Requests` với `ApplicationCode.TOO_MANY_REQUESTS` (`code = 7`), header `Retry-After: 900`, message có số phút còn lại. Đăng nhập thành công reset bộ đếm.
-   - Lưu in-memory (`LoginAttemptService`, `ConcurrentHashMap`), tự dọn entry hết hạn; không log mật khẩu hay identifier đầy đủ. Test: `LoginAttemptServiceTest` (BE-P10), `AuthLoginThrottleIntegrationTests`.
+   - Lưu in-memory (`LoginAttemptService`, `ConcurrentHashMap`), tự dọn entry hết hạn; không log mật khẩu hay identifier đầy đủ. Test: `LoginAttemptServiceTest` (12), `AuthLoginThrottleIntegrationTests` (9).
 
 3. **Refresh Token Rotation & Logout:**
    - `POST /auth/refresh`: kiểm tra hash trong `auth_sessions` chưa `revoked_at` và `expires_at > now` → thu hồi session cũ (set `revoked_at = now`) và phát cặp token mới.
@@ -328,9 +328,9 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
 ### Integration (`3.3`): Kiểm thử Toàn trình, Audit & Phát hành (`Final Increment`)
 
 #### Yêu cầu kiểm chứng & vận hành bắt buộc
-1. **Độ phủ Kiểm thử Tự động (27 Test Suites / 141 ca `@Test`):**
-   - 20 Unit Test Suites (`133` ca): 6 suite core/pattern + phủ **14/14 `ServiceImpl`**.
-   - 7 Integration & Smoke Suites (`8` ca): Sprint 1, Sprint 2 (kèm 2-thread Concurrency), Sprint 3, RBAC 401/403 Negative, Trip/Booking Edge + 14 QA Regression Cases, Driver & Incident Lifecycle, Spring Context Smoke.
+1. **Độ phủ Kiểm thử Tự động (54 file / 50 suite Surefire / 347 lượt thực thi):**
+   - `24` Unit Test Suites (`208` lượt thực thi): `10` suite core/pattern/validator/filter/security + phủ **14/14 `ServiceImpl`** (`14` suite).
+   - `26` Integration, Config & Testcontainers Suites (`139` lượt thực thi, kèm `4` lớp abstract base = `30` file): `7` suite root, `2` suite config (`AuthDemoSeedTest`, `SecurityProfileConfigTest`), `13` suite integration H2 và `4` suite Testcontainers PostgreSQL 16 (`16/16` ca thực tế, `0` bỏ qua).
    - Tài liệu chi tiết: [tests/cases/functional-and-e2e.md](tests/cases/functional-and-e2e.md), [tests/report/execution-report.md](tests/report/execution-report.md), [tests/report/bug-report.md](tests/report/bug-report.md), [docs/VALIDATION.md](docs/VALIDATION.md).
 2. **Triển khai & CI/CD:**
    - GitHub Actions CI (`.github/workflows/backend.yml`) chạy `./mvnw test -B` tự động trên mỗi push/PR vào `main`.

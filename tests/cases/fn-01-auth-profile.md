@@ -3,11 +3,11 @@
 - **Phạm vi:** `UC-01` (Đăng ký), `UC-02` (Đăng nhập, Refresh Rotation, Logout Blacklist, JWT), `UC-03` (Hồ sơ cá nhân `/me/profile`)
 - **Business Rules liên quan:** `BR-01`, `BR-02`, `BR-03`, `BR-04`, `BR-05`
 - **Tài liệu tổng hợp:** [functional-and-e2e.md](functional-and-e2e.md) | **RTM:** [docs/REQUIREMENTS_TRACEABILITY.md](../../docs/REQUIREMENTS_TRACEABILITY.md)
-- **Automation Suites:** `NormalizationUtilsTest` (`UT-01`), `JwtServiceTest` (`UT-02`), `AuthServiceImplTest` (`UT-07`), `ProfileServiceImplTest` (`UT-08`), `AuthAndTripIntegrationTests` (`E2E-01`), `AuthRbacNegativeIntegrationTests` (`E2E-04`)
+- **Automation Suites:** `NormalizationUtilsTest` (`UT-01`), `JwtServiceTest` (`UT-02`), `LoginAttemptServiceTest` (`UT-23`), `AuthServiceImplTest` (`UT-07`), `ProfileServiceImplTest` (`UT-08`), `AuthAndTripIntegrationTests` (`E2E-01`), `AuthRbacNegativeIntegrationTests` (`E2E-04`), `AuthLoginThrottleIntegrationTests` (`INT-01`)
 
 ---
 
-## Danh sách Ca kiểm thử (`TC-01.1.1` – `TC-03.1.2`)
+## Danh sách Ca kiểm thử (`TC-01.1.1` – `TC-03.1.2`, `13` ca)
 
 | Mã TC | Phân hệ | Mô tả | Trace (`AC` → `US` → `BR/BS`) | Dữ liệu đầu vào | Thao tác / API | Kết quả mong đợi | Trạng thái |
 |---|---|---|---|---|---|---|---|
@@ -17,6 +17,7 @@
 | `TC-02.1.1` | `FN-01` Auth | `[Happy Path]` Đăng nhập 1 API bằng SĐT hoặc Email với tài khoản `ACTIVE` | `AC-02.1.1` → `US-02.1` (`UC-02`) → `BR-01`, `BR-02`, `BR-03` | `identifier="admin@vivuviet.vn"` (hoặc `"0901000001"`), `password="Password123!"` | Gọi `POST /auth/login` | HTTP `200`, trả gộp `accessToken`, `refreshToken`, `user` (kèm `authorities[]`), `companies[]`; lưu SHA-256 hash vào `auth_sessions` | **PASS** |
 | `TC-02.1.2` | `FN-01` Auth | `[Edge Case]` Từ chối đăng nhập sai mật khẩu hoặc tài khoản không tồn tại | `AC-02.1.2` → `US-02.1` (`UC-02`) → `BR-02` | `identifier="admin@vivuviet.vn"`, `password="WrongPass!"` | Gọi `POST /auth/login` | HTTP `401 Unauthorized`; không tạo `auth_sessions` mới | **PASS** |
 | `TC-02.1.3` | `FN-01` Auth | `[Edge Case]` Chặn đăng nhập tài khoản bị khóa (`SUSPENDED`/`CLOSED`) | `AC-02.1.3` → `US-02.1` (`UC-02`) → `BR-02` | User có `account_status=SUSPENDED`, nhập đúng mật khẩu | Gọi `POST /auth/login` | HTTP `403 Forbidden` (`USER_DEACTIVATE`); không phát token | **PASS** |
+| `TC-02.1.4` | `FN-01` Auth | `[Edge Case]` Khóa đăng nhập tạm thời sau 5 lần sai liên tiếp (`429` + `Retry-After`) | `AC-02.1.4` → `US-02.1` (`UC-02`) → `BR-02` | `identifier="customer1@vivuviet.vn"` nhập sai mật khẩu 5 lần trong 15 phút | Gọi `POST /auth/login` lần thứ 6 (kể cả đúng mật khẩu) | HTTP `429 Too Many Requests`, `code=7` (`TOO_MANY_REQUESTS`), header `Retry-After: 900`; đăng nhập đúng trước ngưỡng đặt lại bộ đếm | **PASS** |
 | `TC-02.2.1` | `FN-01` Auth | `[Happy Path]` Xoay vòng Refresh Token hợp lệ (Rotation) | `AC-02.2.1` → `US-02.2` (`UC-02`) → `BR-03` | `refreshToken` hợp lệ từ phiên vừa đăng nhập | Gọi `POST /auth/refresh` | HTTP `200`, phát cặp `accessToken` + `refreshToken` mới; phiên cũ được gán `revoked_at=now` | **PASS** |
 | `TC-02.2.2` | `FN-01` Auth | `[Edge Case]` Từ chối dùng lại Refresh Token đã thu hồi hoặc hết hạn | `AC-02.2.2` → `US-02.2` (`UC-02`) → `BR-03` | `refreshToken` cũ (đã gọi refresh lần 1 hoặc đã logout) | Gọi lại `POST /auth/refresh` với token cũ | HTTP `401 Unauthorized` (`INVALID_TOKEN`) | **PASS** |
 | `TC-02.2.3` | `FN-01` Auth | `[Happy Path]` Đăng xuất thu hồi phiên và đưa Access Token vào Blacklist | `AC-02.2.3` → `US-02.2` (`UC-02`) → `BR-03` | Header `Bearer <accessToken>` + body `refreshToken` | 1. Gọi `POST /auth/logout`<br>2. Dùng lại `<accessToken>` gọi `GET /me` | Bước 1: HTTP `200`, lưu `token_hash` vào `blacklist_tokens` & thu hồi `auth_sessions`. Bước 2: HTTP `401 Unauthorized` | **PASS** |
