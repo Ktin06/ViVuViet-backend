@@ -16,7 +16,8 @@ Cả 2 repo Frontend (`ViVuViet-frontend-user` và `ViVuViet-frontend-admin`) đ
   ```json
   { "code": 0, "message": "SUCCESS", "wsResponse": { ... } }
   ```
-  - `code = 0`: Thành công (`SUCCESS`); `1`: Lỗi chung; `2`: Tài khoản bị khóa; `3`: Đã tồn tại; `4`: Dữ liệu không hợp lệ; `5`: Sai mật khẩu; `6`: Token không hợp lệ/hết hạn.
+  - `code = 0`: Thành công (`SUCCESS`); `1`: Lỗi chung; `2`: Tài khoản bị khóa; `3`: Đã tồn tại; `4`: Dữ liệu không hợp lệ; `5`: Sai mật khẩu; `6`: Token không hợp lệ/hết hạn; `7`: Quá nhiều yêu cầu (`TOO_MANY_REQUESTS` — HTTP `429` khi đăng nhập sai quá ngưỡng, kèm header `Retry-After`).
+- **Giới hạn đăng nhập sai (`POST /auth/login`, F-14):** mỗi cặp `identifier` (không phân biệt hoa thường) + IP client (`X-Forwarded-For` phần đầu, nếu không có dùng `remoteAddr`) được sai tối đa **5 lần trong 15 phút** (`app.auth.login.max-failed`, `app.auth.login.lock-minutes`); đủ ngưỡng → khóa **15 phút**, mọi yêu cầu tiếp theo (kể cả đúng mật khẩu) trả `429` với body `BaseResponse` `code = 7` và header `Retry-After: 900`. Đăng nhập thành công reset bộ đếm. Gọi `/auth/register`, `/auth/refresh` không bị đếm.
 - **Phân trang chuẩn (`PageResponse<T>`):**
   `{ content: T[], page: number (từ 0), size: number, totalElements: number, totalPages: number, first: boolean, last: boolean }`
 - **Định dạng thời gian:** ISO-8601 có múi giờ (`TIMESTAMPTZ`, ví dụ `2026-12-10T08:00:00+07:00`). Ngày không kèm giờ dùng `yyyy-MM-dd`.
@@ -94,13 +95,29 @@ Cả 2 repo Frontend (`ViVuViet-frontend-user` và `ViVuViet-frontend-admin`) đ
 1. **`GET /areas`** *(Query tùy chọn: `keyword`, `parentId`, `type` — cache toàn app)*
    - **Response (`AreaResponse[]`):** `id`, `parentId`, `code`, `name`, `type`
 2. **`GET /trips`** *(Query bắt buộc: `originAreaId`, `destinationAreaId`, `departureDate` dạng `yyyy-MM-dd`; tương thích ngược cả `origin_area_id`, `destination_area_id`, `departure_date` — thiếu trả `400`)*
-   - **Response (`PublicTripResponse[]` — không trả trường nội bộ `driverWage`):**
+   - **Response (`PublicTripResponse[]` — KHÔNG có `driverWage`, `assignedBy`, `assignedByName`, `driverPhone`, `cancelledBy`, `collectedBy` — xem bảng đối chiếu dưới):**
      - `id`, `companyId`, `companyName`, `routeId`, `routeCode`, `routeName`
      - `originAreaId`, `originAreaName`, `destinationAreaId`, `destinationAreaName`
      - `tripCode`, `departureAt`, `expectedArrivalAt`, `actualDepartureAt`, `actualArrivalAt`, `bookingCutoffAt`
      - `baseFareAmount` *(lấy từ `trips.fare_amount`)*, `status`, `salesStatus`
      - **Bổ sung để hiển thị ngay thẻ tìm kiếm:** `availableSeats`, `totalSeats`
      - `createdAt`, `updatedAt`
+
+#### Bảng đối chiếu `PublicTripResponse` (khách) vs `TripResponse` (admin)
+
+| Trường | `PublicTripResponse` (`GET /trips`, `GET /trips/{tripId}`) | `TripResponse` admin (`GET /bus-companies/{id}/trips`, `/trips/{tripId}`, response write) |
+|---|---|---|
+| `id`, `companyId`, `companyName`, `routeId`, `routeCode`, `routeName`, `originAreaId/Name`, `destinationAreaId/Name` | Có | Có |
+| `tripCode`, `departureAt`, `expectedArrivalAt`, `actualDepartureAt`, `actualArrivalAt`, `bookingCutoffAt` | Có | Có |
+| `baseFareAmount`, `currency`, `status`, `salesStatus`, `cancelledAt`, `cancellationReason`, `cancellationDescription` | Có | Có |
+| `totalSeats`, `availableSeats` (sống theo vé HOLDING/CONFIRMED, tự dọn hold hết hạn) | Có | Có (kèm `seatSummary`) |
+| `seats[]` (chỉ khi `includeSeats=true`) | Có | – |
+| **`driverWage`** | **KHÔNG** (bỏ khỏi JSON bằng `@JsonInclude(NON_NULL)` khi set `null` ở `toPublicTripResponse`) | **CÓ** |
+| **`assignment`** (xe + tài xế + `assignedBy`/`assignedByName`/`driverPhone`) | **KHÔNG** | **CÓ** |
+| `activeIncident`, `seatSummary`, `assignment` | Không | Có |
+| `createdAt`, `updatedAt` | Có | Có |
+
+Test minh chứng: `PublicTripResponseSecurityTest` (BE-P08 — F-08, F-22, TC-SEC-05).
 
 ---
 
@@ -273,8 +290,12 @@ Cả 2 repo Frontend (`ViVuViet-frontend-user` và `ViVuViet-frontend-admin`) đ
 - **Endpoint mới:** **`GET /bus-companies/{companyId}/reports/revenue/overview`**
   - **Query:** `from?` (`yyyy-MM-dd`), `to?` (`yyyy-MM-dd`), `status?` (`TicketStatus`), `routeId?`
   - **Response (gồm trọn 3 khối trong 1 lần gọi):**
-    1. **`report`:** `from`, `to`, `status`, `tickets`, `ticketValue`, `previousFrom`, `previousTo`, `previousRevenue`, `previousTickets`, `revenueChangePct`, `ticketsChangePct`, `currency`, `actualCollected`, `note`, `periods: [{ date, tickets, ticketValue }]`, `analytics: { collectedRevenue, previousCollectedRevenue, collectedRevenueChangePct, bookedTickets, collectedTickets, collectionRate, cancelledTickets, daily: [{ date, collectedRevenue }] }`
-    2. **`byRoute[]`:** `[{ routeId, routeName, collectedRevenue }]`
+    1. **`report`:** `from`, `to`, `currency`, `totalRevenue`, `totalTickets`, `previousRevenue`, `previousTickets`, `revenueChangePct`, `ticketsChangePct`, `periods: [{ date, revenue, tickets }]`, `analytics: { collectedRevenue, previousCollectedRevenue, collectedRevenueChangePct, bookedTickets, collectedTickets, cancelledCollectedRevenue, cancelledCollectedTickets, collectionRate, cancelledTickets, daily: [{ date, expectedRevenue, collectedRevenue, bookedTickets, collectedTickets }] }`
+       - **`collectedRevenue` / `collectedTickets`** (thực thu): tổng **mọi** bản ghi `ticket_collections` của các chuyến trong kỳ — **gồm cả vé sau đó bị `CANCELLED`** do hủy chuyến/hủy đơn (BR-26). Đây là số cho thẻ "Doanh thu thực thu" / "Vé đã thu".
+       - **`cancelledCollectedRevenue` / `cancelledCollectedTickets`** (mới, F-01/F-04 backend): phần trong thực thu thuộc về các vé có `status = CANCELLED` mà vẫn có collection — tách riêng để đối soát hoàn tiền thủ công ("Trong đó vé đã hủy: … chờ hoàn"). Bất biến: `0 <= cancelledCollectedRevenue <= collectedRevenue`, `0 <= cancelledCollectedTickets <= collectedTickets`.
+       - `collectedTickets` = số collection trong kỳ (mọi trạng thái vé); `collectionRate` = phần trăm vé `CONFIRMED` thuộc kỳ đã có collection (1 chữ số thập phân).
+       - `daily` cộng đúng bằng tổng kỳ (`collectedRevenue`, `collectedTickets`).
+    2. **`byRoute[]`:** `[{ routeId, routeCode, routeName, collectedRevenue, expectedRevenue, collectedTickets }]`
     3. **`reconciliation`:** `{ mismatchedTrips, totals: { bookedTickets, collectedTickets, collectedRevenue, driverWages }, trips: [{ tripId, tripCode, routeId, routeName, departureAt, bookedTickets, collectedTickets, expectedRevenue, collectedRevenue, driverWage, difference }] }`
 
 ---

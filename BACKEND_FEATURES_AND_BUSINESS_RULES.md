@@ -60,6 +60,11 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - Từ chối nếu `account_status != ACTIVE` (`USER_DEACTIVATE`, `403`).
    - Sinh cặp `accessToken` + `refreshToken`; chỉ lưu **SHA-256 hash** của `refreshToken` vào `auth_sessions`.
    - **Trả gộp** `tokenType`, `accessToken`, `refreshToken`, `expiresIn`, `user` (`MeResponse` kèm `authorities[]`) và `companies[]` (`MyCompanyResponse[]`) để cả 3 Frontend đăng nhập chỉ tốn **1 API**.
+2b. **Chống dò mật khẩu / Giới hạn đăng nhập sai (`BR-SEC-02`, F-14, F-MISS-04):**
+   - Áp dụng cho `POST /auth/login` (không áp dụng cho `/auth/register`, `/auth/refresh`). Khóa đếm = `identifier` (chữ thường, đã trim) + `"|"` + IP client (phần tử đầu của `X-Forwarded-For` nếu có, ngược lại `remoteAddr`).
+   - Cấu hình `app.auth.login.max-failed` (mặc định **5**) và `app.auth.login.lock-minutes` (mặc định **15**). Sai quá ngưỡng trong 1 cửa sổ 15 phút → khóa 15 phút; mọi request kế tiếp (kể cả đúng mật khẩu) trả `429 Too Many Requests` với `ApplicationCode.TOO_MANY_REQUESTS` (`code = 7`), header `Retry-After: 900`, message có số phút còn lại. Đăng nhập thành công reset bộ đếm.
+   - Lưu in-memory (`LoginAttemptService`, `ConcurrentHashMap`), tự dọn entry hết hạn; không log mật khẩu hay identifier đầy đủ. Test: `LoginAttemptServiceTest` (BE-P10), `AuthLoginThrottleIntegrationTests`.
+
 3. **Refresh Token Rotation & Logout:**
    - `POST /auth/refresh`: kiểm tra hash trong `auth_sessions` chưa `revoked_at` và `expires_at > now` → thu hồi session cũ (set `revoked_at = now`) và phát cặp token mới.
    - `POST /auth/logout`: thu hồi `auth_sessions` theo `refreshToken` và đưa hash của `accessToken` hiện tại vào `blacklist_tokens` (tới hết hạn `exp`).
@@ -165,7 +170,18 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - Khách chỉ hủy được đơn của chính mình; Admin chỉ hủy được đơn thuộc hãng mình và **bắt buộc nhập `reason`** (lý do hủy của cả Khách lẫn Admin tối đa 500 ký tự, vượt trả `400 Bad Request`).
    - Không hủy được đơn đã `EXPIRED` (`409`); idempotent nếu đã `CANCELLED`.
    - Chặn hủy đơn (`409 Conflict`) khi chuyến xe đã xuất bến/hoàn thành (`IN_PROGRESS`, `COMPLETED`, `actual_departure_at != null`) hoặc hành khách đã lên xe (`PICKED_UP`, `DROPPED_OFF`).
-   - Chặn Khách tự hủy (`409 Conflict`) khi đơn đã được thu tiền mặt (`ticket_collections`); Admin vẫn được phép hủy trước giờ xuất bến để xử lý hoàn tiền.
+   - **BR-12a — Hủy đơn sau khi thu tiền (F-01, F-42, TC-CAN-02..04):** Khách tự hủy đơn đã có `ticket_collections` → **chặn `409 Conflict`** ("Không thể tự hủy đơn đặt vé đã thu tiền, vui lòng liên hệ nhà xe"), dữ liệu không đổi. Admin vẫn được phép hủy trước giờ xuất bến (`200`); đơn/vé chuyển `CANCELLED` nhưng collection được giữ. Khoản đã thu **vẫn được ghi nhận** trong doanh thu thực thu (`collectedRevenue`) và được tách riêng ở `cancelledCollectedRevenue`/`cancelledCollectedTickets` để đối soát. **Hoàn tiền thực hiện thủ công ngoài hệ thống** (chưa có bảng refund trong phạm vi đồ án — quyết định D7); UI hiển thị "đã thu — chờ hoàn". Bảng trạng thái:
+
+     | Hành động | Đơn chưa thu | Đơn đã thu (có `ticket_collections`) |
+     |---|---|---|
+     | Khách hủy (HOLDING/CONFIRMED, trước xuất bến) | `200` → CANCELLED, ghế mở | **`409`**, không đổi dữ liệu, collection còn |
+     | Admin hủy (trước xuất bến) | `200` → CANCELLED, ghế mở | `200` → CANCELLED, collection còn, vẫn vào báo cáo thực thu + `cancelledCollected*` |
+     | Hủy khi chuyến `IN_PROGRESS`/`COMPLETED`/đã xuất bến, vé `PICKED_UP`/`DROPPED_OFF`, đơn `EXPIRED` | **`409`** | **`409`** |
+     | Hủy lần 2 đơn đã CANCELLED | `200` idempotent (giữ `cancelledAt`) | `200` idempotent |
+     | Lý do hủy > 500 ký tự (khách hoặc admin) | **`400`** (không phải 409) | **`400`** |
+     | Lý do khách null/rỗng | `200`, mặc định "Khách hàng tự hủy" | `409` (đã thu) |
+
+   - Lý do hủy (khách hoặc admin) tối đa 500 ký tự; vượt quá trả `400 Bad Request` trước khi chạm DB (F-06, TC-VAL-06); Admin bắt buộc `reason` (rỗng → `400`).
    - Chuyển `Booking` và toàn bộ `Tickets` sang `CANCELLED`, ghi `cancelled_at = now`, `cancelled_by`, `cancellation_reason` → ghế tự động mở lại ngay lập tức (API phía Khách hàng không lộ UUID nội bộ `cancelledBy` / `collectedBy`).
 4. **Quản lý Đơn đặt toàn hãng (`GET /bus-companies/{id}/bookings` — Tối ưu 1 API):**
    - Áp dụng bộ lọc đa điều kiện (`viewStatus`, `routeId`, `tripId`, `customerId`, `fromDate`/`toDate` theo `createdAt`, `departureFrom`/`departureTo` theo `departureAt`, `q`) kèm phân trang; `statusCounts` tự động tính theo cùng tập lọc nền (trừ `viewStatus`).
@@ -228,8 +244,9 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - **Đón / Trả hành khách (`/passengers/{ticketId}/status`):**
      - Chỉ thao tác khi chuyến `IN_PROGRESS` và vé `CONFIRMED`.
      - Chuyển trạng thái hợp lệ: `WAITING_PICKUP → PICKED_UP | NO_SHOW`; `PICKED_UP → DROPPED_OFF`. Ghi `boarded_at` khi `PICKED_UP` và `completed_at` khi `DROPPED_OFF`.
-   - **Xác nhận thu tiền mặt (`/passengers/{ticketId}/collect-payment`):**
-     - `collectedAmount > 0`; chỉ thu trên vé `CONFIRMED` thuộc chuyến `SCHEDULED / IN_PROGRESS / COMPLETED`.
+   - **Xác nhận thu tiền mặt (`/passengers/{ticketId}/collect-payment`) — BR-17 (F-29, D6, TC-VAL-05 đổi kỳ vọng):**
+     - `collectedAmount > 0`; chỉ thu trên vé `CONFIRMED` thuộc chuyến `SCHEDULED / IN_PROGRESS / COMPLETED`; khóa `Ticket` bằng `PESSIMISTIC_WRITE` khi thu (2 request đồng thời cùng vé → 1 bản ghi, cả 2 nhận 200 idempotent, không 500).
+     - **`collectedAmount` bắt buộc bằng đúng `tickets.fare_amount`** (quyết định D6, cập nhật kỳ vọng TC-VAL-05): số tiền khác giá vé → `409 Conflict` ("Số tiền thu phải bằng giá vé …đ"), không tạo collection. Lý do: tránh ghi nhầm số tiền không sửa được; nếu nghiệp vụ cần thu thiếu/khác giá → cần API điều chỉnh riêng (chưa có trong v4).
      - **Ghi vào `ticket_collections` đúng 1 lần duy nhất:** nếu gọi lặp lại cùng số tiền → trả biên nhận cũ (idempotent); nếu gọi lại với số tiền khác → trả `409 Conflict` (không cho sửa/cộng dồn).
    - **Báo sự cố (`/incidents`):**
      - Chỉ tài xế đang được phân công hiệu lực trên chuyến mới được báo; hỗ trợ đủ loại sự cố của cả 2 FE (`VEHICLE_BREAKDOWN`, `ACCIDENT`, `TRAFFIC`, `PASSENGER`, `PASSENGER_NO_SHOW`, `HEALTH`, `OTHER`), mặc định `status = OPEN`.
@@ -255,7 +272,8 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - `openIncidents`: chỉ lấy sự cố `status IN (OPEN, IN_PROGRESS)`, tính `ageMinutes = now - openedAt`.
 2. **Báo cáo & Đối soát Doanh thu (`GET .../reports/revenue/overview` — 1 API):**
    - **Giá trị vé (`report`):** Tổng hợp `SUM(tickets.fare_amount)` theo trạng thái vé (mặc định `CONFIRMED`) và ngày khởi hành của chuyến; trả `periods[]` theo từng ngày.
-   - **Thực thu (`analytics` & `byRoute`):** Tổng hợp từ toàn bộ bản ghi **`ticket_collections`** của các chuyến trong kỳ (`SUM(collected_amount)`, bao gồm cả vé thuộc đơn/chuyến bị `CANCELLED` sau khi thu tiền để không làm thất thoát đối soát hoàn trả), tính `collectionRate` trên tập vé `CONFIRMED`.
+   - **Thực thu (`analytics` & `byRoute`) — BR-26 (F-01, F-04 backend):** Tổng hợp từ toàn bộ bản ghi **`ticket_collections`** của các chuyến trong kỳ (`SUM(collected_amount)`, bao gồm cả vé thuộc đơn/chuyến bị `CANCELLED` sau khi thu tiền để không làm thất thoát đối soát hoàn trả), tính `collectionRate` trên tập vé `CONFIRMED`.
+     - Báo cáo doanh thu thực thu gồm **mọi khoản đã thu, kể cả vé thuộc đơn/chuyến bị `CANCELLED`**; báo cáo tách riêng `cancelledCollectedRevenue` / `cancelledCollectedTickets` (tổng `collected_amount` và số vé `CANCELLED` vẫn có collection) để đối soát hoàn tiền thủ công. Không thay đổi ý nghĩa `collectedRevenue`/`collectedTickets` (dữ liệu thêm field JSON, không phá client cũ).
    - **Đối soát chuyến (`reconciliation`):** Với từng chuyến, tính `expectedRevenue` (tổng giá vé `CONFIRMED`), `collectedRevenue` (tổng tiền tài xế đã xác nhận thu trong `ticket_collections` trên mọi vé của chuyến), `driverWage` (từ `trips.driver_wage`), `difference = collectedRevenue - expectedRevenue`, và đếm `mismatchedTrips` (số chuyến có `difference != 0`).
 3. **Kiểm thử bắt buộc trước khi bàn giao Sprint 2:**
    - Auth & Multi-Tenant isolation (Admin hãng A không đọc/sửa được chuyến, xe, tài xế, đơn của hãng B → `403`/`404`).
