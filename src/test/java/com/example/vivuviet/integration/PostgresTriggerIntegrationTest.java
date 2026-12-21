@@ -1,5 +1,4 @@
 package com.example.vivuviet.integration;
-
 import com.example.vivuviet.entity.auth.UserAccount;
 import com.example.vivuviet.entity.booking.Booking;
 import com.example.vivuviet.entity.booking.TripSeat;
@@ -22,36 +21,24 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-/**
- * BE-P03 (F-12): kiểm chứng 5 trigger toàn vẹn trong V7 trên PostgreSQL thật,
- * mỗi trigger có ít nhất 1 ca vi phạm bị DB từ chối và 1 ca hợp lệ được chấp nhận.
- */
 class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
-
     @Autowired private JdbcTemplate jdbcTemplate;
-
     @Test
     void trgTicketsSameTrip_rejectsSeatFromAnotherTrip() {
         World world = world();
         TripSeat seatOfTripB = world.otherTripSeats().get(0);
         Booking bookingOfTripA = saveBooking(world.trip(), world.customer(), BookingStatus.HOLDING,
                 OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(5));
-
         assertThatThrownBy(() -> saveTicket(bookingOfTripA, seatOfTripB, TicketStatus.HOLDING, 120_000L))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("does not belong to booking trip");
-
         assertThat(saveTicket(bookingOfTripA, world.tripSeats().get(0), TicketStatus.HOLDING, 120_000L).getId()).isNotNull();
     }
-
     @Test
     void trgTripVehicleSameCompany_rejectsVehicleOfAnotherCompany() {
         World world = world();
@@ -59,7 +46,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("does not belong to trip company");
     }
-
     @Test
     void trgTripDriverSameCompany_rejectsDriverOfAnotherCompany() {
         World world = world();
@@ -67,7 +53,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("does not belong to trip company");
     }
-
     @Test
     void trgTripsCompanyUniqueCode_rejectsDuplicateTripCodeIgnoringCase() {
         World world = world();
@@ -76,7 +61,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("already exists for company");
     }
-
     @Test
     void trgDriverProfilesSingleCompany_requiresDriverRoleAndSingleProfile() {
         World world = world();
@@ -86,7 +70,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
         member.setUser(plainMemberUser);
         member.setStatus(CompanyMemberStatus.ACTIVE);
         member = companyMemberRepository.saveAndFlush(member);
-
         CompanyMember finalMember = member;
         String raises = "must have DRIVER role before creating driver profile";
         assertThatThrownBy(() -> {
@@ -101,7 +84,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining(raises);
     }
-
     @Test
     void trgDriverProfilesSingleCompany_rejectsSecondProfileForSameUserInOtherCompany() {
         World world = world();
@@ -112,7 +94,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
         membership.setStatus(CompanyMemberStatus.ACTIVE);
         membership = companyMemberRepository.saveAndFlush(membership);
         companyMemberRoleRepository.saveAndFlush(new CompanyMemberRole(membership, CompanyMemberRoleType.DRIVER));
-
         CompanyMember finalMembership = membership;
         String raises = "already has a driver profile in another bus company";
         assertThatThrownBy(() -> {
@@ -127,7 +108,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining(raises);
     }
-
     @Test
     void allFiveV7TriggersAreInstalledOnPostgres() {
         List<String> names = jdbcTemplate.queryForList(
@@ -140,7 +120,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
                 "trg_trips_company_unique_code",
                 "trg_driver_profiles_single_company");
     }
-
     private World world() {
         BusCompany company = saveCompany("Trigger Bus");
         UserAccount admin = addMember(company, CompanyMemberRoleType.COMPANY_ADMIN);
@@ -155,7 +134,6 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
         assignVehicle(trip, vehicle, admin);
         assignDriver(trip, driver, admin);
         List<TripSeat> seats = snapshotSeats(trip, vehicle, "B1", "B2");
-
         BusCompany otherCompany = saveCompany("Other Trigger Bus");
         UserAccount otherAdmin = addMember(otherCompany, CompanyMemberRoleType.COMPANY_ADMIN);
         UserAccount otherDriverUser = addMember(otherCompany, CompanyMemberRoleType.DRIVER);
@@ -169,11 +147,9 @@ class PostgresTriggerIntegrationTest extends AbstractPostgresIntegrationTest {
         assignVehicle(otherTrip, otherVehicle, otherAdmin);
         assignDriver(otherTrip, otherDriver, otherAdmin);
         List<TripSeat> otherSeats = snapshotSeats(otherTrip, otherVehicle, "C1");
-
         return new World(company, admin, driverUser, driver, route, vehicle, trip, seats,
                 otherCompany, otherDriver, otherTrip, otherSeats, otherVehicle, saveUser("Khách Trigger"));
     }
-
     private record World(BusCompany company, UserAccount admin, UserAccount driverUser, DriverProfile driver,
                          Route route, Vehicle vehicle, Trip trip, List<TripSeat> tripSeats,
                          BusCompany otherCompany, DriverProfile otherDriver, Trip otherTrip,

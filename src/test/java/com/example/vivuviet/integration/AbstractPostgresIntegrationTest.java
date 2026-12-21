@@ -1,5 +1,4 @@
 package com.example.vivuviet.integration;
-
 import com.example.vivuviet.entity.auth.UserAccount;
 import com.example.vivuviet.entity.booking.Booking;
 import com.example.vivuviet.entity.booking.Ticket;
@@ -56,34 +55,25 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Testcontainers;
-
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
-/**
- * Base cho các test chạy PostgreSQL 16 thật qua Testcontainers:
- * Flyway chạy đúng V1..V8 (không tắt), Hibernate validate schema thật.
- */
 @SpringBootTest
 @ActiveProfiles("testcontainers")
 @Testcontainers(disabledWithoutDocker = true)
 @SuppressWarnings("resource")
 abstract class AbstractPostgresIntegrationTest {
-
     private static final class PostgresHolder {
         private static final PostgreSQLContainer POSTGRES = startContainer();
-
         private static PostgreSQLContainer startContainer() {
             PostgreSQLContainer container = new PostgreSQLContainer("postgres:16-alpine");
             container.start();
             return container;
         }
     }
-
     @DynamicPropertySource
     static void datasourceProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> PostgresHolder.POSTGRES.getJdbcUrl());
@@ -94,7 +84,6 @@ abstract class AbstractPostgresIntegrationTest {
         registry.add("spring.flyway.locations", () -> "classpath:db/migration");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
     }
-
     @Autowired protected JwtService jwtService;
     @Autowired protected PasswordEncoder passwordEncoder;
     @Autowired protected UserRepository userRepository;
@@ -113,15 +102,12 @@ abstract class AbstractPostgresIntegrationTest {
     @Autowired protected TripSeatRepository tripSeatRepository;
     @Autowired protected BookingRepository bookingRepository;
     @Autowired protected TicketRepository ticketRepository;
-
     protected String uniqueSuffix() {
         return UUID.randomUUID().toString().substring(0, 8);
     }
-
     protected String phone7() {
         return UUID.randomUUID().toString().replaceAll("[^0-9]", "7").substring(0, 7);
     }
-
     protected UserAccount saveUser(String fullName) {
         String u = uniqueSuffix();
         UserAccount user = new UserAccount();
@@ -132,11 +118,9 @@ abstract class AbstractPostgresIntegrationTest {
         user.setAccountStatus(UserAccountStatus.ACTIVE);
         return userRepository.saveAndFlush(user);
     }
-
     protected String tokenFor(UserAccount user) {
         return jwtService.generateAccessToken(user.getId(), List.of("ROLE_CUSTOMER"));
     }
-
     protected Area saveArea(String name) {
         String u = uniqueSuffix();
         Area area = new Area();
@@ -146,7 +130,6 @@ abstract class AbstractPostgresIntegrationTest {
         area.setStatus(com.example.vivuviet.util.Enums.AreaStatus.ACTIVE);
         return areaRepository.saveAndFlush(area);
     }
-
     protected BusCompany saveCompany(String name) {
         String u = uniqueSuffix();
         BusCompany company = new BusCompany();
@@ -156,7 +139,6 @@ abstract class AbstractPostgresIntegrationTest {
         company.setStatus(BusCompanyStatus.ACTIVE);
         return busCompanyRepository.saveAndFlush(company);
     }
-
     protected UserAccount addMember(BusCompany company, CompanyMemberRoleType... roles) {
         UserAccount user = saveUser("Member " + uniqueSuffix());
         CompanyMember member = new CompanyMember();
@@ -170,7 +152,6 @@ abstract class AbstractPostgresIntegrationTest {
         }
         return user;
     }
-
     protected DriverProfile saveDriverProfile(UserAccount user, BusCompany company) {
         CompanyMember member = companyMemberRepository
                 .findByCompanyIdAndUserId(company.getId(), user.getId())
@@ -194,7 +175,6 @@ abstract class AbstractPostgresIntegrationTest {
         profile.setStatus(DriverProfileStatus.ACTIVE);
         return driverProfileRepository.saveAndFlush(profile);
     }
-
     protected Route saveRoute(BusCompany company, Area origin, Area destination) {
         String u = uniqueSuffix();
         Route route = new Route();
@@ -209,7 +189,6 @@ abstract class AbstractPostgresIntegrationTest {
         route.setStatus(RouteStatus.ACTIVE);
         return routeRepository.saveAndFlush(route);
     }
-
     protected Vehicle saveVehicle(BusCompany company, int capacity, String... seatCodes) {
         String u = uniqueSuffix();
         Vehicle vehicle = new Vehicle();
@@ -219,7 +198,6 @@ abstract class AbstractPostgresIntegrationTest {
         vehicle.setPassengerCapacity(capacity);
         vehicle.setStatus(VehicleStatus.ACTIVE);
         vehicle = vehicleRepository.saveAndFlush(vehicle);
-
         SeatLayout layout = new SeatLayout();
         layout.setVehicle(vehicle);
         layout.setName("Sơ đồ " + capacity + " chỗ " + u);
@@ -236,7 +214,6 @@ abstract class AbstractPostgresIntegrationTest {
         }
         return vehicle;
     }
-
     protected Trip saveTrip(Route route, String code, OffsetDateTime departureAt, TripStatus status, TripSalesStatus salesStatus) {
         Trip trip = new Trip();
         trip.setRoute(route);
@@ -251,7 +228,6 @@ abstract class AbstractPostgresIntegrationTest {
         trip.setSalesStatus(salesStatus);
         return tripRepository.saveAndFlush(trip);
     }
-
     protected TripVehicleAssignment assignVehicle(Trip trip, Vehicle vehicle, UserAccount actor) {
         TripVehicleAssignment assignment = new TripVehicleAssignment();
         assignment.setTrip(trip);
@@ -261,7 +237,6 @@ abstract class AbstractPostgresIntegrationTest {
         assignment.setAssignedAt(OffsetDateTime.now(ZoneOffset.UTC));
         return vehicleAssignmentRepository.saveAndFlush(assignment);
     }
-
     protected TripDriverAssignment assignDriver(Trip trip, DriverProfile driver, UserAccount actor) {
         TripDriverAssignment assignment = new TripDriverAssignment();
         assignment.setTrip(trip);
@@ -273,7 +248,6 @@ abstract class AbstractPostgresIntegrationTest {
         assignment.setAcceptedAt(OffsetDateTime.now(ZoneOffset.UTC));
         return driverAssignmentRepository.saveAndFlush(assignment);
     }
-
     protected List<TripSeat> snapshotSeats(Trip trip, Vehicle vehicle, String... seatCodes) {
         List<TripSeat> seats = new ArrayList<>();
         int row = 1;
@@ -288,7 +262,6 @@ abstract class AbstractPostgresIntegrationTest {
         }
         return seats;
     }
-
     protected Booking saveBooking(Trip trip, UserAccount customer, BookingStatus status, OffsetDateTime holdExpiresAt) {
         String u = uniqueSuffix();
         Booking booking = new Booking();
@@ -301,7 +274,6 @@ abstract class AbstractPostgresIntegrationTest {
         booking.setHoldExpiresAt(holdExpiresAt);
         return bookingRepository.saveAndFlush(booking);
     }
-
     protected Ticket saveTicket(Booking booking, TripSeat seat, TicketStatus status, long fare) {
         String u = uniqueSuffix();
         Ticket ticket = new Ticket();
