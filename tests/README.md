@@ -9,11 +9,11 @@
 
 | Tầng kiểm thử | Công cụ | Vị trí | Số lượng thực tế |
 |---|---|---|---|
-| **Unit Tests** | JUnit 5 + AssertJ + Mockito | `src/test/java/com/example/vivuviet/unit/**/*Test.java` | **21 file / 148 ca `@Test`** (6 core/pattern + 14/14 `ServiceImpl` + 1 `RequestCorrelationFilterTest`) |
-| **Integration Tests** | Spring Boot Test + MockMvc + H2 | `src/test/java/com/example/vivuviet/integration/*Tests.java` | **8 file / 43 ca `@Test`** (Booking hold/confirm/expiry, overlap/publish/departure, concurrency) |
-| **Integration Tests (root)** | Spring Boot Test + MockMvc + H2 | `src/test/java/com/example/vivuviet/*Tests.java` | **9 file / 18 ca `@Test`** (Auth/RBAC negative, Route/Trip/Booking edge, Driver lifecycle, Dashboard, Admin, Incident, Smoke, seed/security) |
-| **PostgreSQL Testcontainers (v4)** | Testcontainers `postgres:16-alpine` + Flyway `V1..V8` + 5 trigger + unique index | `integration/Postgres{Schema,Trigger,Concurrency}IntegrationTest` | **12 ca `@Test`**, chạy thật trên DB PostgreSQL 16 (docker), 0 skip |
-| **Live Full-Stack E2E** | Browser E2E trên Admin / Customer / Driver FE kết nối BE thật | `localhost:8080` + `localhost:3000` | **8/8 màn hình Admin + luồng Customer & Driver** |
+| **Unit Tests** | JUnit 5 + AssertJ + Mockito | `src/test/java/com/example/vivuviet/unit/**/*Test.java` | **24 suite / 208 lượt thực thi** (10 core/pattern/validator/filter/security + 14/14 `ServiceImpl`) |
+| **Integration Tests (H2)** | Spring Boot Test + MockMvc + H2 | `src/test/java/com/example/vivuviet/integration/*Tests.java` *(+4 lớp abstract base)* | **13 suite / 103 lượt thực thi** (Booking cancel/hold/confirm/expiry/phone, throttle `429`, overlap/publish/departure, public trip security, revenue) |
+| **Integration & Config (root/config)** | Spring Boot Test + MockMvc + H2 | `src/test/java/com/example/vivuviet/{,config/}*Test*.java` | **9 suite / 20 lượt thực thi** (Auth/RBAC negative, Route/Trip/Booking edge, Driver lifecycle, Dashboard, Admin, Incident, Smoke, JWT config/seed) |
+| **PostgreSQL 16 Testcontainers (V4)** | Testcontainers `postgres:16-alpine` + Flyway `V1..V8` + 5 trigger + unique index | `integration/{Postgres*IntegrationTest,PaymentCollectionConcurrencyTests}` | **4 suite / 16 ca `@Test`** (`4` Schema + `7` Trigger + `1` Concurrency ghế 10 luồng + `4` Thu tiền đồng thời), chạy thật trên Docker, `0` skip |
+| **Live Full-Stack E2E** | Browser E2E trên Admin / Customer / Driver FE kết nối BE thật | `localhost:8080` + `localhost:3000..3002` | **9/9 màn hình Admin + luồng Customer & Driver** (Playwright `4/5` PASS, `1` skip có chú thích dữ liệu) |
 
 ---
 
@@ -40,10 +40,10 @@
 
 | Loại tài liệu | Phân hệ / Phạm vi | Đường dẫn |
 |---|---|---|
-| **Tổng hợp Ca kiểm thử & E2E** | Toàn hệ thống (cuối R5: 50 suite / 347 test; ảnh chụp R2: 38 suite / 209 `@Test`) | [cases/functional-and-e2e.md](cases/functional-and-e2e.md) |
+| **Tổng hợp Ca kiểm thử & E2E** | Toàn hệ thống (`54` file / `50` suite / `347` lượt thực thi; trước V4: `27` suite / `141` `@Test`) | [cases/functional-and-e2e.md](cases/functional-and-e2e.md) |
 | **Đặc tả Test `FN-01`** | Xác thực, Phân quyền & Hồ sơ (`UC-01..03`) | [cases/fn-01-auth-profile.md](cases/fn-01-auth-profile.md) |
 | **Đặc tả Test `FN-02`** | Tìm kiếm Chuyến & Đặt vé Khách hàng (`UC-04..07`) | [cases/fn-02-search-booking.md](cases/fn-02-search-booking.md) |
 | **Đặc tả Test `FN-03`** | Tác nghiệp Tài xế (`UC-08..11`) | [cases/fn-03-driver-operations.md](cases/fn-03-driver-operations.md) |
 | **Đặc tả Test `FN-04`** | Quản trị & Điều hành Nhà xe (`UC-12..18`) | [cases/fn-04-company-admin.md](cases/fn-04-company-admin.md) |
-| **Báo cáo thực thi** | Kết quả Surefire 347/347 PASS (50 suite, cuối R5; R2: 209/209) & Live E2E | [report/execution-report.md](report/execution-report.md) |
+| **Báo cáo thực thi** | Kết quả Surefire `347/347` PASS (`54` file / `50` suite, gồm `16` ca Testcontainers PG16) & Live E2E | [report/execution-report.md](report/execution-report.md) |
 | **Báo cáo lỗi** | `BUG-001` – `BUG-025` (Fixed & Verified) | [report/bug-report.md](report/bug-report.md) |
