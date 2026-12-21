@@ -29,11 +29,15 @@ docker compose up --build -d
 - **Health Check:** `http://localhost:8080/health`
 - **PostgreSQL 16:** `localhost:5433` (DB: `vivuviet`, User/Pass: `postgres` / `postgres`)
 
+> **Yêu cầu bảo mật:** `compose.yaml` bắt buộc biến `AUTH_JWT_SECRET` (≥ 32 bytes — tạo bằng `openssl rand -base64 48`, khai báo trong file `.env`). Thiếu biến này, container backend không khởi động. Dữ liệu demo mặc định **tắt** (`APP_SEED_DEMO_DATA=false`) — đặt `true` trong `.env` nếu cần.
+
 > Xem hướng dẫn đầy đủ về biến môi trường (`env vars`), chạy local và triển khai lên **Render Web Service & Cloudflare Pages** tại [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
 ## 3. Tài khoản Demo (`DemoDataSeeder`)
+
+> Dữ liệu demo **mặc định tắt**: `app.seed.demo-data=false` trong `application.properties`/`compose.yaml`; chỉ profile `dev` tự bật (`application-dev.properties`). Bật bằng cách đặt `APP_SEED_DEMO_DATA=true` trong `.env`.
 
 Mật khẩu mặc định cho tất cả tài khoản demo: **`Password123!`**
 
