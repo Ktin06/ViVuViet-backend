@@ -1,5 +1,4 @@
 package com.example.vivuviet.integration;
-
 import com.example.vivuviet.dto.request.booking.CancelBookingRequest;
 import com.example.vivuviet.dto.response.booking.BookingResponse;
 import com.example.vivuviet.entity.auth.UserAccount;
@@ -70,24 +69,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
-
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
-
-/**
- * Shared HTTP fixture for BE-P07 integration tests (MockMvc, profile test / H2).
- * Each @BeforeEach creates an isolated company with 1 route, 1 vehicle (4 seats), 1 driver,
- * 1 published trip (SCHEDULED + OPEN, departure in 3 days) and 2 accounts (admin + customer).
- */
 @SpringBootTest
 @ActiveProfiles("test")
 abstract class AbstractBookingCancelIntegrationTest {
-
     protected static final String PASSWORD = "Password123!";
-
     @Autowired protected WebApplicationContext wac;
     @Autowired @Qualifier("springSecurityFilterChain") protected Filter springSecurityFilterChain;
     @Autowired protected ObjectMapper objectMapper;
@@ -112,7 +102,6 @@ abstract class AbstractBookingCancelIntegrationTest {
     @Autowired protected TicketCollectionRepository ticketCollectionRepository;
     @Autowired protected BookingService bookingService;
     @Autowired protected TripService tripService;
-
     protected MockMvc mockMvc;
     protected BusCompany company;
     protected UserAccount admin;
@@ -128,27 +117,21 @@ abstract class AbstractBookingCancelIntegrationTest {
     protected TripSeat seatA3;
     protected TripSeat seatA4;
     protected String unique;
-
     @BeforeEach
     void baseSetUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(wac).addFilters(springSecurityFilterChain).build();
         unique = UUID.randomUUID().toString().substring(0, 8);
-
         company = new BusCompany();
         company.setName("P07 Bus " + unique);
         company.setSlug("p07-" + unique);
         company.setTimezone("Asia/Ho_Chi_Minh");
         company.setStatus(BusCompanyStatus.ACTIVE);
         company = busCompanyRepository.saveAndFlush(company);
-
         admin = saveUser("Admin P07 " + unique);
         addMember(company, admin, CompanyMemberRoleType.COMPANY_ADMIN);
-
         driverProfile = saveDriver(company);
-
         vehicle = saveVehicle(company, 4);
         route = saveRoute(company);
-
         OffsetDateTime departure = OffsetDateTime.now(ZoneOffset.ofHours(7))
                 .plusDays(3).withHour(8).withMinute(0).withSecond(0).withNano(0);
         trip = new Trip();
@@ -163,7 +146,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         trip.setStatus(TripStatus.SCHEDULED);
         trip.setSalesStatus(TripSalesStatus.OPEN);
         trip = tripRepository.saveAndFlush(trip);
-
         TripVehicleAssignment va = new TripVehicleAssignment();
         va.setTrip(trip);
         va.setVehicle(vehicle);
@@ -171,7 +153,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         va.setAssignedBy(admin);
         va.setAssignedAt(OffsetDateTime.now(ZoneOffset.UTC));
         tripVehicleAssignmentRepository.saveAndFlush(va);
-
         TripDriverAssignment da = new TripDriverAssignment();
         da.setTrip(trip);
         da.setDriverProfile(driverProfile);
@@ -180,17 +161,14 @@ abstract class AbstractBookingCancelIntegrationTest {
         da.setAssignedBy(admin);
         da.setAssignedAt(OffsetDateTime.now(ZoneOffset.UTC));
         tripDriverAssignmentRepository.saveAndFlush(da);
-
         seatA1 = snapshotSeat(trip, "A1", 1);
         seatA2 = snapshotSeat(trip, "A2", 2);
         seatA3 = snapshotSeat(trip, "A3", 3);
         seatA4 = snapshotSeat(trip, "A4", 4);
-
         customer = saveUser("Khách P07 " + unique);
         customerToken = jwtService.generateAccessToken(customer.getId(), List.of());
         adminToken = jwtService.generateAccessToken(admin.getId(), List.of("COMPANY_ADMIN:" + company.getId()));
     }
-
     protected String createBooking(boolean confirm, TripSeat... seats) {
         String body = createBookingBody(seats);
         try {
@@ -212,7 +190,6 @@ abstract class AbstractBookingCancelIntegrationTest {
             throw new IllegalStateException("Failed to create booking in fixture", ex);
         }
     }
-
     protected String createBookingBody(TripSeat... seats) {
         StringBuilder passengers = new StringBuilder();
         for (int i = 0; i < seats.length; i++) {
@@ -225,14 +202,12 @@ abstract class AbstractBookingCancelIntegrationTest {
                 {"wsRequest":{"tripId":"%s","contactName":"Khách P07","contactPhone":"0912345678","passengers":[%s]}}
                 """.formatted(trip.getId(), passengers);
     }
-
     protected String cancelBookingBody(String reasonJsonValue) {
         if (reasonJsonValue == null) {
             return "{\"wsRequest\":{}}";
         }
         return "{\"wsRequest\":{\"reason\":" + reasonJsonValue + "}}";
     }
-
     protected String cancelTripBody(String reason, String description) {
         String desc = description == null ? "" : ",\"description\":\"" + description + "\"";
         String reasonPart = reason == null ? "" : "\"reason\":\"" + reason + "\"";
@@ -241,7 +216,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         }
         return "{\"wsRequest\":{" + reasonPart + desc + "}}";
     }
-
     protected MvcResult postCustomerCancel(String bookingId, String body, boolean withBody) throws Exception {
         var request = post("/me/bookings/" + bookingId + "/cancel")
                 .header("Authorization", "Bearer " + customerToken);
@@ -250,7 +224,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         }
         return mockMvc.perform(request).andReturn();
     }
-
     protected MvcResult postAdminCancel(String bookingId, String body) throws Exception {
         return mockMvc.perform(post("/bus-companies/" + company.getId() + "/bookings/" + bookingId + "/cancel")
                         .header("Authorization", "Bearer " + adminToken)
@@ -258,7 +231,6 @@ abstract class AbstractBookingCancelIntegrationTest {
                         .content(body))
                 .andReturn();
     }
-
     protected MvcResult performTripCancel(String body, boolean withBody) throws Exception {
         var request = post("/bus-companies/" + company.getId() + "/trips/" + trip.getId() + "/cancel")
                 .header("Authorization", "Bearer " + adminToken);
@@ -267,7 +239,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         }
         return mockMvc.perform(request).andReturn();
     }
-
     protected void confirmTripStillOpen() {
         Trip reloaded = tripRepository.findById(trip.getId()).orElseThrow();
         if (reloaded.getStatus() != TripStatus.SCHEDULED || reloaded.getSalesStatus() != TripSalesStatus.OPEN) {
@@ -275,30 +246,24 @@ abstract class AbstractBookingCancelIntegrationTest {
                     + reloaded.getStatus() + "/" + reloaded.getSalesStatus());
         }
     }
-
     protected com.example.vivuviet.dto.request.booking.CancelBookingRequest adminCancelRequest(String reason) {
         com.example.vivuviet.dto.request.booking.CancelBookingRequest request = new com.example.vivuviet.dto.request.booking.CancelBookingRequest();
         request.setReason(reason);
         return request;
     }
-
     protected Booking reloadBooking(String bookingId) {
         return bookingRepository.findById(UUID.fromString(bookingId)).orElseThrow();
     }
-
     protected List<Ticket> ticketsOf(String bookingId) {
         return ticketRepository.findAllByBookingId(UUID.fromString(bookingId));
     }
-
     protected long countCollections(String bookingId) {
         return ticketCollectionRepository.findAllByTicketIdInWithCollector(
                         ticketsOf(bookingId).stream().map(Ticket::getId).toList()).size();
     }
-
     protected TicketCollection recordCollection(String bookingId, long amount) {
         return recordCollectionForTicket(ticketsOf(bookingId).get(0), amount);
     }
-
     protected TicketCollection recordCollectionForTicket(Ticket ticket, long amount) {
         TicketCollection collection = new TicketCollection();
         collection.setTicket(ticket);
@@ -307,7 +272,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         collection.setCollectedBy(admin);
         return ticketCollectionRepository.saveAndFlush(collection);
     }
-
     protected UserAccount saveUser(String fullName) {
         UserAccount user = new UserAccount();
         user.setFullName(fullName);
@@ -317,15 +281,12 @@ abstract class AbstractBookingCancelIntegrationTest {
         user.setAccountStatus(UserAccountStatus.ACTIVE);
         return userRepository.saveAndFlush(user);
     }
-
     private static final java.util.concurrent.atomic.AtomicInteger PHONE_SEQ = new java.util.concurrent.atomic.AtomicInteger(0);
-
     protected String uniqueDigits() {
         int seq = PHONE_SEQ.incrementAndGet();
         long millis = System.currentTimeMillis() % 100_000L;
         return String.format("%05d%02d", millis, seq % 100);
     }
-
     protected void addMember(BusCompany targetCompany, UserAccount user, CompanyMemberRoleType role) {
         CompanyMember member = new CompanyMember();
         member.setCompany(targetCompany);
@@ -335,7 +296,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         member = companyMemberRepository.saveAndFlush(member);
         companyMemberRoleRepository.saveAndFlush(new CompanyMemberRole(member, role));
     }
-
     protected DriverProfile saveDriver(BusCompany targetCompany) {
         UserAccount user = saveUser("Driver P07 " + unique);
         addMember(targetCompany, user, CompanyMemberRoleType.DRIVER);
@@ -348,7 +308,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         profile.setStatus(DriverProfileStatus.ACTIVE);
         return driverProfileRepository.saveAndFlush(profile);
     }
-
     protected Vehicle saveVehicle(BusCompany targetCompany, int capacity) {
         Vehicle v = new Vehicle();
         v.setCompany(targetCompany);
@@ -371,7 +330,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         }
         return v;
     }
-
     protected Route saveRoute(BusCompany targetCompany) {
         Area origin = new Area();
         origin.setCode("P07A-" + unique);
@@ -397,7 +355,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         r.setStatus(RouteStatus.ACTIVE);
         return routeRepository.saveAndFlush(r);
     }
-
     protected TripSeat snapshotSeat(Trip t, String code, int row) {
         TripSeat seat = new TripSeat();
         seat.setTrip(t);
@@ -406,7 +363,6 @@ abstract class AbstractBookingCancelIntegrationTest {
         seat.setColumnNo(1);
         return tripSeatRepository.saveAndFlush(seat);
     }
-
     protected void markPassengerStatus(String bookingId, PassengerTripStatus status) {
         Ticket ticket = ticketsOf(bookingId).get(0);
         ticket.setPassengerTripStatus(status);
