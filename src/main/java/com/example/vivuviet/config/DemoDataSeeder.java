@@ -61,7 +61,7 @@ import java.util.List;
 @Slf4j
 @Component
 @Profile("!test")
-@ConditionalOnProperty(name = "app.seed.demo-data", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.seed.demo-data", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 public class DemoDataSeeder implements ApplicationRunner {
 

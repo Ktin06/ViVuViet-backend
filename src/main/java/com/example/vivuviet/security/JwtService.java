@@ -3,6 +3,8 @@ package com.example.vivuviet.security;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -45,9 +47,14 @@ public class JwtService {
             @Value("${app.auth.jwt-secret:}") String jwtSecret,
             @Value("${app.auth.access-token-seconds:3600}") long accessTokenSeconds,
             @Value("${app.auth.refresh-token-days:14}") long refreshTokenDays,
+            Environment environment,
             ObjectMapper objectMapper
     ) {
         if (jwtSecret == null || jwtSecret.isBlank() || INSECURE_PLACEHOLDER_SECRETS.contains(jwtSecret.trim())) {
+            if (!isDevOrTest(environment)) {
+                throw new IllegalStateException(
+                        "AUTH_JWT_SECRET must be set (>=32 bytes) outside dev/test; refusing a blank or public placeholder secret");
+            }
             byte[] generated = new byte[32];
             SECURE_RANDOM.nextBytes(generated);
             this.secretBytes = generated;
@@ -62,6 +69,10 @@ public class JwtService {
         this.accessTokenSeconds = accessTokenSeconds;
         this.refreshTokenDays = refreshTokenDays;
         this.objectMapper = objectMapper;
+    }
+
+    private static boolean isDevOrTest(Environment environment) {
+        return environment != null && environment.acceptsProfiles(Profiles.of("dev", "test"));
     }
 
     public long getAccessTokenSeconds() {
