@@ -43,6 +43,7 @@ import com.example.vivuviet.util.Enums.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -336,10 +337,13 @@ public class DriverServiceImpl implements DriverService {
             throw ApplicationException.conflict("Không thể thu tiền cho chuyến ở trạng thái này");
         }
 
-        Ticket ticket = ticketRepository.findByIdAndTripId(ticketId, tripId)
+        Ticket ticket = ticketRepository.findByIdAndTripIdForUpdate(ticketId, tripId)
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy vé trên chuyến này"));
         if (ticket.getStatus() != TicketStatus.CONFIRMED) {
             throw ApplicationException.conflict("Chỉ được thu tiền cho vé đã xác nhận");
+        }
+        if (!request.getCollectedAmount().equals(ticket.getFareAmount())) {
+            throw ApplicationException.conflict("Số tiền thu phải bằng giá vé " + ticket.getFareAmount() + "đ");
         }
 
         TicketCollection existing = ticketCollectionRepository.findById(ticket.getId()).orElse(null);
@@ -355,7 +359,11 @@ public class DriverServiceImpl implements DriverService {
         collection.setCollectedAmount(request.getCollectedAmount());
         collection.setCollectedBy(user);
         collection.setCollectedAt(OffsetDateTime.now(ZoneOffset.UTC));
-        collection = ticketCollectionRepository.saveAndFlush(collection);
+        try {
+            collection = ticketCollectionRepository.saveAndFlush(collection);
+        } catch (DataIntegrityViolationException ex) {
+            throw ApplicationException.conflict("Vé đã được ghi nhận thu trước đó");
+        }
 
         return toTicketResponse(ticket, collection);
     }

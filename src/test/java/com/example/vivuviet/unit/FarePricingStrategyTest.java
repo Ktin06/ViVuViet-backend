@@ -2,7 +2,6 @@ package com.example.vivuviet.unit;
 
 import com.example.vivuviet.entity.booking.TripSeat;
 import com.example.vivuviet.entity.trip.Trip;
-import com.example.vivuviet.strategy.pricing.HolidaySurchargeFareStrategy;
 import com.example.vivuviet.strategy.pricing.TripFarePricingStrategy;
 import org.junit.jupiter.api.Test;
 
@@ -22,13 +21,14 @@ class FarePricingStrategyTest {
     }
 
     @Test
-    void holidaySurchargeFareStrategy_applies20PercentSurcharge() {
-        HolidaySurchargeFareStrategy strategy = new HolidaySurchargeFareStrategy();
+    void tripFarePricingStrategy_ignoresSeatAndUsesTripFare() {
+        TripFarePricingStrategy strategy = new TripFarePricingStrategy();
         Trip trip = new Trip();
-        trip.setFareAmount(250_000L);
+        trip.setFareAmount(220_000L);
         TripSeat seat = new TripSeat();
+        seat.setSeatCode("B2");
 
-        assertThat(strategy.getStrategyCode()).isEqualTo("HOLIDAY_SURCHARGE");
-        assertThat(strategy.calculateSeatFare(trip, seat)).isEqualTo(300_000L);
+        assertThat(strategy.calculateSeatFare(trip, seat)).isEqualTo(220_000L);
     }
+
 }

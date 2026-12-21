@@ -2,7 +2,9 @@ package com.example.vivuviet.repository.booking;
 
 import com.example.vivuviet.entity.booking.Ticket;
 import com.example.vivuviet.util.Enums.TicketStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -50,6 +52,11 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
             where t.id = :ticketId and b.trip.id = :tripId
             """)
     Optional<Ticket> findByIdAndTripId(@Param("ticketId") UUID ticketId, @Param("tripId") UUID tripId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Ticket t join fetch t.booking b where t.id = :ticketId and b.trip.id = :tripId")
+    Optional<Ticket> findByIdAndTripIdForUpdate(@Param("ticketId") UUID ticketId,
+                                                @Param("tripId") UUID tripId);
 
     @Query("""
             select b.trip.id as tripId, t.status as status, count(t.id) as ticketCount

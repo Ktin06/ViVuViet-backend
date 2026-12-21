@@ -12,7 +12,7 @@ Backend hệ thống đặt vé & điều hành xe khách **ViVuViet**, phục v
   1. **Singleton:** Spring IoC stateless beans (`JwtService`, Services, Repositories).
   2. **MVC Architecture:** Tách lớp rõ ràng `Controller → Service → Repository → Entity`.
   3. **Repository Pattern:** 22 Spring Data JPA Repositories + `JpaSpecificationExecutor`.
-  4. **Strategy Pattern:** `FarePricingStrategy` (`TripFarePricingStrategy`, `HolidaySurchargeFareStrategy`) và `BookingViewFilterStrategy` (7 chiến lược lọc 7 tab `BookingViewStatus`).
+  4. **Strategy Pattern:** `FarePricingStrategy` (`TripFarePricingStrategy` — giá vé = `trips.fare_amount`, chiến lược duy nhất) và `BookingViewFilterStrategy` (7 chiến lược lọc 7 tab `BookingViewStatus`).
   5. **Observer Pattern:** `ApplicationEventPublisher` + `TripStateChangedEvent` + `TripHistoryEventListener` tự động ghi nhật ký `trip_history_events`.
 - **Tối ưu API (1–2 API / màn hình):** Mọi request/response chuẩn hóa theo `{ "wsRequest": ... }` và `{ "code": 0, "message": "...", "wsResponse": ... }`.
 

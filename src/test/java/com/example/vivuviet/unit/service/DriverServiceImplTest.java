@@ -6,6 +6,7 @@ import com.example.vivuviet.dto.response.driver.DriverTripResponse;
 import com.example.vivuviet.entity.auth.UserAccount;
 import com.example.vivuviet.entity.booking.Booking;
 import com.example.vivuviet.entity.booking.Ticket;
+import com.example.vivuviet.entity.booking.TicketCollection;
 import com.example.vivuviet.entity.booking.TripSeat;
 import com.example.vivuviet.entity.company.BusCompany;
 import com.example.vivuviet.entity.company.CompanyMember;
@@ -36,18 +37,21 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -213,13 +217,160 @@ class DriverServiceImplTest {
         when(driverProfileRepository.findActiveByUserId(user.getId())).thenReturn(Optional.of(profile));
         when(driverAssignmentRepository.findActiveForDriverAndTrip(profile.getId(), trip.getId()))
                 .thenReturn(Optional.of(assignment));
-        when(ticketRepository.findByIdAndTripId(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
+        when(ticketRepository.findByIdAndTripIdForUpdate(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
         when(ticketCollectionRepository.findById(ticket.getId())).thenReturn(Optional.empty());
         when(ticketCollectionRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
         var res = driverService.collectPayment(user, trip.getId(), ticket.getId(), req);
         assertThat(res.getCollectedAmount()).isEqualTo(150_000L);
         assertThat(res.getPaymentCollected()).isTrue();
+    }
+
+    private Ticket confirmedTicket(long fare) {
+        assignment.setAssignmentStatus(DriverAssignmentStatus.ACCEPTED);
+        Booking booking = new Booking();
+        booking.setId(UUID.randomUUID());
+        booking.setTrip(trip);
+        booking.setStatus(BookingStatus.CONFIRMED);
+
+        TripSeat seat = new TripSeat();
+        seat.setId(UUID.randomUUID());
+        seat.setSeatCode("A1");
+        seat.setRowNo(1);
+        seat.setColumnNo(1);
+
+        Ticket ticket = new Ticket();
+        ticket.setId(UUID.randomUUID());
+        ticket.setBooking(booking);
+        ticket.setTripSeat(seat);
+        ticket.setFareAmount(fare);
+        ticket.setStatus(TicketStatus.CONFIRMED);
+        ticket.setPassengerTripStatus(PassengerTripStatus.PICKED_UP);
+
+        when(driverProfileRepository.findActiveByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(driverAssignmentRepository.findActiveForDriverAndTrip(profile.getId(), trip.getId()))
+                .thenReturn(Optional.of(assignment));
+        return ticket;
+    }
+
+    private TicketCollection existingCollection(Ticket ticket, long amount) {
+        TicketCollection col = new TicketCollection();
+        col.setTicket(ticket);
+        col.setTicketId(ticket.getId());
+        col.setCollectedAmount(amount);
+        col.setCollectedBy(user);
+        col.setCollectedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        return col;
+    }
+
+    @Test
+    void collectPayment_exactFare_createsCollection() {
+        Ticket ticket = confirmedTicket(220_000L);
+        CollectPaymentRequest req = new CollectPaymentRequest();
+        req.setCollectedAmount(220_000L);
+
+        when(ticketRepository.findByIdAndTripIdForUpdate(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
+        when(ticketCollectionRepository.findById(ticket.getId())).thenReturn(Optional.empty());
+        when(ticketCollectionRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var res = driverService.collectPayment(user, trip.getId(), ticket.getId(), req);
+
+        assertThat(res.getCollectedAmount()).isEqualTo(220_000L);
+        assertThat(res.getPaymentCollected()).isTrue();
+        verify(ticketCollectionRepository).saveAndFlush(any(TicketCollection.class));
+    }
+
+    @Test
+    void collectPayment_amountDiffersFromFare_throwsConflictAndCreatesNothing() {
+        Ticket ticket = confirmedTicket(220_000L);
+        CollectPaymentRequest req = new CollectPaymentRequest();
+        req.setCollectedAmount(1_000L);
+
+        when(ticketRepository.findByIdAndTripIdForUpdate(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
+
+        assertThatThrownBy(() -> driverService.collectPayment(user, trip.getId(), ticket.getId(), req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("Số tiền thu phải bằng giá vé 220000đ");
+        verify(ticketCollectionRepository, never()).saveAndFlush(any());
+        verify(ticketCollectionRepository, never()).findById(any());
+    }
+
+    @Test
+    void collectPayment_alreadyCollectedSameAmount_isIdempotentWithSameId() {
+        Ticket ticket = confirmedTicket(220_000L);
+        TicketCollection existing = existingCollection(ticket, 220_000L);
+        CollectPaymentRequest req = new CollectPaymentRequest();
+        req.setCollectedAmount(220_000L);
+
+        when(ticketRepository.findByIdAndTripIdForUpdate(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
+        when(ticketCollectionRepository.findById(ticket.getId())).thenReturn(Optional.of(existing));
+
+        var res = driverService.collectPayment(user, trip.getId(), ticket.getId(), req);
+
+        assertThat(res.getId()).isEqualTo(ticket.getId());
+        assertThat(res.getCollectedAmount()).isEqualTo(220_000L);
+        verify(ticketCollectionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void collectPayment_alreadyCollectedDifferentAmount_throwsConflict() {
+        Ticket ticket = confirmedTicket(220_000L);
+        TicketCollection existing = existingCollection(ticket, 200_000L);
+        CollectPaymentRequest req = new CollectPaymentRequest();
+        req.setCollectedAmount(220_000L);
+
+        when(ticketRepository.findByIdAndTripIdForUpdate(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
+        when(ticketCollectionRepository.findById(ticket.getId())).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> driverService.collectPayment(user, trip.getId(), ticket.getId(), req))
+                .isInstanceOf(ApplicationException.class)
+                .hasMessageContaining("200000đ trước đó");
+        verify(ticketCollectionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void collectPayment_ticketNotConfirmed_throwsConflict() {
+        for (TicketStatus status : List.of(TicketStatus.HOLDING, TicketStatus.CANCELLED, TicketStatus.EXPIRED)) {
+            Ticket ticket = confirmedTicket(220_000L);
+            ticket.setStatus(status);
+            CollectPaymentRequest req = new CollectPaymentRequest();
+            req.setCollectedAmount(220_000L);
+            when(ticketRepository.findByIdAndTripIdForUpdate(ticket.getId(), trip.getId()))
+                    .thenReturn(Optional.of(ticket));
+
+            assertThatThrownBy(() -> driverService.collectPayment(user, trip.getId(), ticket.getId(), req))
+                    .isInstanceOf(ApplicationException.class)
+                    .hasMessageContaining("vé đã xác nhận");
+        }
+        verify(ticketCollectionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void collectPayment_zeroOrNegativeAmount_rejectedByValidation() {
+        jakarta.validation.Validator validator = jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator();
+        for (long bad : new long[]{0L, -1L}) {
+            CollectPaymentRequest req = new CollectPaymentRequest();
+            req.setCollectedAmount(bad);
+            assertThat(validator.validate(req)).isNotEmpty();
+        }
+    }
+
+    @Test
+    void collectPayment_unexpectedDataIntegrityViolation_mappedToConflict() {
+        Ticket ticket = confirmedTicket(220_000L);
+        CollectPaymentRequest req = new CollectPaymentRequest();
+        req.setCollectedAmount(220_000L);
+
+        when(ticketRepository.findByIdAndTripIdForUpdate(ticket.getId(), trip.getId())).thenReturn(Optional.of(ticket));
+        when(ticketCollectionRepository.findById(ticket.getId())).thenReturn(Optional.empty());
+        when(ticketCollectionRepository.saveAndFlush(any()))
+                .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint"));
+
+        ApplicationException ex = catchThrowableOfType(
+                () -> driverService.collectPayment(user, trip.getId(), ticket.getId(), req),
+                ApplicationException.class);
+        assertThat(ex).isNotNull();
+        assertThat(ex.getHttpStatus()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
     }
 
     @Test

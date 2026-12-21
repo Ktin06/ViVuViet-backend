@@ -39,7 +39,7 @@ Chạy trên `main` sau khi merge W-HUY-03 (`sh ./mvnw -q test`, lệnh tương 
 | 25 | `AreaServiceImplTest` | 3 | 3 | 0 | 0 | 0 |
 | 26 | `DashboardServiceImplTest` | 3 | 3 | 0 | 0 | 0 |
 | 27 | `RevenueServiceImplTest` | 3 | 3 | 0 | 0 | 0 |
-| 28 | `FarePricingStrategyTest` | 2 | 2 | 0 | 0 | 0 |
+| 28 | `FarePricingStrategyTest` | 1 | 1 | 0 | 0 | 0 |
 | 29 | `TripBookingEdgeIntegrationTests` | 2 | 2 | 0 | 0 | 0 |
 | 30 | `TripHistoryEventListenerTest` | 2 | 2 | 0 | 0 | 0 |
 | 31 | `AuthAndTripIntegrationTests` | 1 | 1 | 0 | 0 | 0 |
