@@ -69,6 +69,11 @@ Tài liệu này được tổng hợp trực tiếp từ cả **3 repo Frontend
    - Mọi API `/me/driver-...` bắt buộc user có vai trò `DRIVER` ở đúng 1 nhà xe đang `ACTIVE`.
 5. **Hồ sơ cá nhân (`/me/profile`):**
    - Cho phép khách sửa `fullName`, `email`, `phone` (từng phần). Nếu đổi `phone` → kiểm tra không trùng user khác và reset `phone_verified_at = null`.
+6. **Cấu hình JWT secret & dữ liệu demo (BR-SEC-01, BUG-03):**
+   - `AUTH_JWT_SECRET` là chuỗi bí mật ký JWT HS256, **bắt buộc ≥ 32 bytes**. Ngoài profile `dev`/`test`, nếu secret rỗng hoặc trùng chuỗi mẫu công khai → `JwtService` ném `IllegalStateException` khi khởi tạo, ứng dụng **không khởi động** (fail-fast, không ký JWT bằng khóa công khai).
+   - Ở profile `dev`/`test`: secret rỗng/placeholder → tự sinh khóa ephemeral 256-bit trong RAM kèm log `WARN`; token hợp lệ tại thời điểm chạy nhưng **mất hiệu lực sau khi restart** (mỗi lần sinh khóa mới).
+   - `compose.yaml` bắt buộc `AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?AUTH_JWT_SECRET is required}`; hướng dẫn tạo secret: `openssl rand -base64 48` (xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+   - Dữ liệu demo (`DemoDataSeeder`) **mặc định tắt**: `app.seed.demo-data=false` trong `application.properties`, chỉ profile `dev` bật lại (`application-dev.properties`); seeder chạy khi `app.seed.demo-data=true` (`matchIfMissing=false`) và bị loại ở profile `test`.
 
 ---
 

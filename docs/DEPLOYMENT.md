@@ -44,11 +44,11 @@ Backend đọc cấu hình từ biến môi trường hệ thống hoặc file `
 | `DB_NAME` | `vivuviet` | Chỉ dùng cho Docker Compose | Tên database cho container `postgres` và profile `docker`. |
 | `DB_USERNAME` | `postgres` | **Có** | Tên đăng nhập PostgreSQL. |
 | `DB_PASSWORD` | `postgres` | **Có** | Mật khẩu PostgreSQL. |
-| `AUTH_JWT_SECRET` | *(rỗng → tự sinh khóa ngẫu nhiên 256-bit trong RAM)* | **Có** | Chuỗi bí mật ký JWT HS256 (**bắt buộc ≥ 32 bytes**). Nếu để trống hoặc dùng chuỗi mẫu công khai khi chạy local/Docker nhanh, `JwtService` tự sinh khóa ngẫu nhiên 256-bit bằng `SecureRandom` trong bộ nhớ (không lưu cứng trong repo). |
+| `AUTH_JWT_SECRET` | *(rỗng)* | **Có** | Chuỗi bí mật ký JWT HS256 (**bắt buộc ≥ 32 bytes**). Ngoài profile `dev`/`test`, nếu để trống hoặc dùng chuỗi mẫu công khai, ứng dụng **dừng ngay khi khởi động** (`IllegalStateException` — không ký JWT bằng khóa công khai). Chỉ khi chạy với profile `dev`/`test`, ứng dụng mới tự sinh khóa ngẫu nhiên 256-bit (`SecureRandom`) trong RAM kèm cảnh báo WARN. Tạo secret mạnh: `openssl rand -base64 48`. |
 | `AUTH_ACCESS_TOKEN_SECONDS` | `3600` | Không | Thời hạn Access Token tính theo giây (mặc định 1 giờ). |
 | `AUTH_REFRESH_TOKEN_DAYS` | `14` | Không | Thời hạn Refresh Token tính theo ngày (mặc định 14 ngày). |
 | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:3001,http://localhost:3002` | **Có** | Danh sách origin Frontend được phép gọi API, phân tách bằng dấu phẩy (Local + Cloudflare Pages `.pages.dev`, **không có dấu `/` cuối URL và không bọc dấu ngoặc kép**). |
-| `APP_SEED_DEMO_DATA` | `true` | Tùy chọn (`false` nếu chạy dữ liệu thật) | Bật/tắt `DemoDataSeeder` tự tạo dữ liệu nhà xe & 5 tài khoản demo khi DB trống. |
+| `APP_SEED_DEMO_DATA` | `false` | Không (đặt `false` khi vận hành thực tế) | Bật/tắt `DemoDataSeeder` tự tạo dữ liệu nhà xe & 5 tài khoản demo khi DB trống. **Mặc định tắt**; chỉ profile `dev` tự bật (`application-dev.properties`). |
 
 ---
 
@@ -70,7 +70,7 @@ Cấu trúc `compose.yaml` và `Dockerfile` sẽ tự động thực hiện:
 3. Khởi chạy Spring Boot với `SPRING_PROFILES_ACTIVE=docker`:
    - **Flyway** tự động chạy toàn bộ 8 migration **`V1..V8`** tạo 22 bảng chuẩn 4NF, 5 PostgreSQL Triggers và Partial Unique Index chống đặt trùng ghế.
    - **Hibernate** kiểm chứng schema bằng `spring.jpa.hibernate.ddl-auto=validate`.
-   - **`DemoDataSeeder`** khởi tạo dữ liệu mẫu khi `APP_SEED_DEMO_DATA=true`.
+   - **`DemoDataSeeder`** chỉ khởi tạo dữ liệu mẫu khi `APP_SEED_DEMO_DATA=true` (mặc định `false` trong `compose.yaml` — đặt `true` trong `.env` khi cần dữ liệu demo).
 
 ### 4.2. Các lệnh vận hành Docker thường dùng
 
@@ -100,10 +100,12 @@ Dùng khi cần debug trực tiếp trên IDE (IntelliJ IDEA / VS Code):
    DB_URL=jdbc:postgresql://localhost:5433/vivuviet
    DB_USERNAME=postgres
    DB_PASSWORD=postgres
-   AUTH_JWT_SECRET=your-local-secret-key-at-least-32-characters
+   # Chạy dev: cho phép secret rỗng (tự sinh khóa ephemeral) + bật dữ liệu demo
+   SPRING_PROFILES_ACTIVE=dev
    APP_CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:3002
    APP_SEED_DEMO_DATA=true
    ```
+   > **Lưu ý (BUG-03):** Nếu **không** đặt `SPRING_PROFILES_ACTIVE=dev`, backend yêu cầu `AUTH_JWT_SECRET` ≥ 32 bytes (tạo bằng `openssl rand -base64 48`) và sẽ dừng ngay khi khởi động nếu thiếu — hành vi fail-fast này là chủ ý bảo mật, không phải lỗi.
 3. Chạy ứng dụng Spring Boot:
    ```bash
    ./mvnw spring-boot:run
@@ -133,9 +135,9 @@ Dùng khi cần debug trực tiếp trên IDE (IntelliJ IDEA / VS Code):
    | `DB_URL` | `jdbc:postgresql://<render-internal-host>:5432/vivuviet_db` |
    | `DB_USERNAME` | `<render-db-username>` *(ví dụ `vivuviet_db_user`)* |
    | `DB_PASSWORD` | `<render-db-password>` |
-   | `AUTH_JWT_SECRET` | `<strong-random-jwt-secret-at-least-32-chars>` |
+   | `AUTH_JWT_SECRET` | `<strong-random-jwt-secret-at-least-32-chars>` *(tạo bằng `openssl rand -base64 48`, bắt buộc — thiếu secret ứng dụng không khởi động)* |
    | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:3001,http://localhost:3002,https://nmcnpm.pages.dev,https://vivuviet-frontend-admin.pages.dev,https://vivuviet-frontend-driver.pages.dev,https://vivuviet-frontend-user.pages.dev` |
-   | `APP_SEED_DEMO_DATA` | `true` *(bật cho môi trường demo/bảo vệ; đặt `false` khi vận hành thực tế)* |
+   | `APP_SEED_DEMO_DATA` | `false` *(mặc định tắt; chỉ bật `true` cho môi trường demo/bảo vệ)* |
 
    > **Lưu ý quan trọng:**
    > - **Không** đặt `SPRING_PROFILES_ACTIVE=docker` trên Render (profile `docker` trỏ cứng về hostname `postgres:5432` của Docker Compose).
@@ -174,6 +176,16 @@ NEXT_PUBLIC_API_BASE_URL=https://vivuviet-backend-abq6.onrender.com
 | **Khách hàng 1** | `customer1@vivuviet.vn` | `0903000001` | Cổng Khách hàng (`ViVuViet-frontend-user`) — có vé trên chuyến đang chạy |
 | **Khách hàng 2** | `customer2@vivuviet.vn` | `0903000002` | Cổng Khách hàng (`ViVuViet-frontend-user`) — có vé trên chuyến đã hoàn thành |
 
+### 7.3. Điều tra lỗi 5xx theo `X-Request-Id` (BUG-07)
+
+Mọi request được gắn correlation id bởi `RequestCorrelationFilter`:
+- Filter trả header **`X-Request-Id`** trong mọi response (ưu tiên id client gửi, tối đa 64 ký tự, nếu không tự sinh UUID).
+- Khi có lỗi hệ thống (HTTP 500), `GlobalExceptionHandler` ghi log `ERROR` dạng:
+  `Unhandled error requestId=<X-Request-Id> method=<HTTP method> path=<URI> type=<Exception class> msg=<message đã lọc>`
+- Log **không** chứa body request, token/Authorization, mật khẩu hoặc SĐT (các cặp `password=`, `token=`, `authorization=`, `phone=`… được che thành `***`).
+- Quy trình: lấy `X-Request-Id` từ response lỗi (hoặc từ log client) → tra trong log Render/`docker compose logs backend` theo đúng chuỗi id đó.
+- Lỗi 4xx chỉ ghi log mức `debug`/`warn`, không ghi stack ở mức `ERROR`.
+
 ---
 
 ## 8. CI/CD Pipeline (GitHub Actions)
@@ -193,3 +205,5 @@ Workflow [.github/workflows/backend.yml](../.github/workflows/backend.yml) tự 
 | Lỗi `Flyway` / `Schema-validation: missing table` | DB cũ có schema lệch với migration `V1..V8` | Với local: chạy `docker compose down -v && docker compose up --build -d`. |
 | Frontend bị chặn `CORS error` khi gọi Backend trên Render | Domain FE chưa có trong `APP_CORS_ALLOWED_ORIGINS` hoặc còn dấu `/` cuối / dấu `"` | Cập nhật `APP_CORS_ALLOWED_ORIGINS` đúng chuẩn (không có `/` cuối URL, không bọc `"`) và redeploy Backend. |
 | Lỗi `WeakKeyException` khi khởi động JWT | `AUTH_JWT_SECRET` ngắn hơn 32 bytes | Đặt chuỗi bí mật tối thiểu 32 ký tự UTF-8. |
+| Lỗi `IllegalStateException: AUTH_JWT_SECRET must be set` khi khởi động | Chạy ngoài profile `dev`/`test` nhưng thiếu/quên đổi secret | Đặt `AUTH_JWT_SECRET` ≥ 32 bytes (ví dụ `openssl rand -base64 48`); local dev có thể đặt `SPRING_PROFILES_ACTIVE=dev`. |
+| DB trống sau khi triển khai, không có tài khoản demo | `APP_SEED_DEMO_DATA` mặc định `false` (chỉ profile `dev` tự bật) | Đặt `APP_SEED_DEMO_DATA=true` trong `.env`/Render Environment nếu cần dữ liệu demo, sau đó khởi động lại. |
