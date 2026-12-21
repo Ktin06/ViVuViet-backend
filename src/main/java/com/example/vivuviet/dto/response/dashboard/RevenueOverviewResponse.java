@@ -63,6 +63,8 @@ public class RevenueOverviewResponse {
         private Double collectedRevenueChangePct;
         private long bookedTickets;
         private long collectedTickets;
+        private long cancelledCollectedRevenue;
+        private long cancelledCollectedTickets;
         private Double collectionRate;
         private long cancelledTickets;
         private List<DailyCollectionItem> daily;
