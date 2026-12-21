@@ -25,6 +25,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -80,6 +81,16 @@ public class RevenueServiceImpl implements RevenueService {
         long prevRevenue = prevMatchingTickets.stream().mapToLong(Ticket::getFareAmount).sum();
         long collectedRevenue = collections.values().stream().mapToLong(TicketCollection::getCollectedAmount).sum();
         long prevCollectedRevenue = prevCollections.values().stream().mapToLong(TicketCollection::getCollectedAmount).sum();
+        // Money collected for tickets later cancelled (trip/booking cancellation) is kept in collectedRevenue and broken out here for refund reconciliation (BR-26)
+        long cancelledCollectedRevenue = allTickets.stream()
+                .filter(t -> t.getStatus() == TicketStatus.CANCELLED)
+                .map(t -> collections.get(t.getId()))
+                .filter(Objects::nonNull)
+                .mapToLong(TicketCollection::getCollectedAmount)
+                .sum();
+        long cancelledCollectedTickets = allTickets.stream()
+                .filter(t -> t.getStatus() == TicketStatus.CANCELLED && collections.containsKey(t.getId()))
+                .count();
 
         // Daily periods & daily collections
         Map<LocalDate, List<Ticket>> matchingByDate = matchingTickets.stream()
@@ -139,6 +150,8 @@ public class RevenueServiceImpl implements RevenueService {
                         .collectedRevenueChangePct(changePct(collectedRevenue, prevCollectedRevenue))
                         .bookedTickets(confirmedTickets.size())
                         .collectedTickets(collections.size())
+                        .cancelledCollectedRevenue(cancelledCollectedRevenue)
+                        .cancelledCollectedTickets(cancelledCollectedTickets)
                         .collectionRate(collectionRate)
                         .cancelledTickets(cancelledTickets)
                         .daily(daily)
