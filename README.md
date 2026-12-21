@@ -91,7 +91,7 @@ Hệ thống **ViVuViet** được triển khai live theo kiến trúc **Backend
 | **Frontend Tài xế (`driver`)** | https://vivuviet-frontend-driver.pages.dev/ | Cloudflare Pages |
 
 > **Lưu ý cho giảng viên / người dùng thử nghiệm (Render Free Tier Cold-Start):**
-> Backend triển khai trên **Render Free Tier** (server không bật 24/7, tự ngủ khi không có request). Vui lòng mở trước trang **Swagger UI** (`https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html`) và **đợi server khởi động xong (khoảng 30–60 giây cho đến khi Swagger UI tải hoàn tất)** rồi mới truy cập vào 3 cổng Frontend trên Cloudflare Pages (`user`, `admin`, `driver`) để sử dụng ổn định.
+> Backend triển khai trên **Render Free Tier** (server không bật 24/7, tự ngủ khi không có request). Vui lòng mở trước trang **Swagger UI** (`https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html`) và **đợi server khởi động xong (khoảng 1–2,5 phút cho đến khi Swagger UI tải hoàn tất)** rồi mới truy cập vào 3 cổng Frontend trên Cloudflare Pages (`user`, `admin`, `driver`) để sử dụng ổn định.
 
 ### Tài khoản Demo nhanh (mật khẩu chung: `Password123!`)
 

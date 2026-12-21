@@ -11,13 +11,13 @@ Tài liệu hướng dẫn cài đặt, cấu hình biến môi trường, chạ
 | Thành phần | URL triển khai thực tế | Nền tảng |
 |---|---|---|
 | **Backend API** | https://vivuviet-backend-abq6.onrender.com/ | Render Web Service (Docker, Free Tier) |
-| **Backend Swagger UI** | https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html | **Mở trước 1–2.5 phút để đánh thức server** |
+| **Backend Swagger UI** | https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html | **Mở trước 1–2,5 phút để đánh thức server** |
 | **Frontend Hành khách (`user`)** | https://vivuviet-frontend-user.pages.dev/ | Cloudflare Pages (Next.js Static Export `out/`) |
 | **Frontend Quản trị (`admin`)** | https://vivuviet-frontend-admin.pages.dev/ | Cloudflare Pages (Next.js Static Export `out/`) |
 | **Frontend Tài xế (`driver`)** | https://vivuviet-frontend-driver.pages.dev/ | Cloudflare Pages (Next.js Static Export `out/`) |
 
 > **Lưu ý Render Free Tier Cold-Start:**
-> Backend triển khai trên **Render Free Tier** (server không bật 24/7, tự chuyển sang trạng thái ngủ khi không có request). Vui lòng mở trước **Swagger UI** (`https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html`) và đợi **1–2.5 phút** cho tới khi trang tải hoàn tất rồi mới sử dụng 3 cổng Frontend trên Cloudflare Pages để tránh lỗi timeout ở request đầu tiên.
+> Backend triển khai trên **Render Free Tier** (server không bật 24/7, tự chuyển sang trạng thái ngủ khi không có request). Vui lòng mở trước **Swagger UI** (`https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html`) và đợi **1–2,5 phút** cho tới khi trang tải hoàn tất rồi mới sử dụng 3 cổng Frontend trên Cloudflare Pages để tránh lỗi timeout ở request đầu tiên.
 
 ---
 
@@ -189,7 +189,7 @@ Mọi request được gắn correlation id bởi `RequestCorrelationFilter`:
 ## 8. CI/CD Pipeline (GitHub Actions)
 
 Workflow [.github/workflows/backend.yml](../.github/workflows/backend.yml) tự động chạy trên `ubuntu-latest` (Temurin JDK 17) mỗi khi `push` vào `main`, `feat/**`, `fix/**`, `test/**`, `docs/**` hoặc mở Pull Request vào `main`:
-1. Chạy toàn bộ bộ kiểm thử tự động Unit & Integration Tests (`./mvnw test -B` — 27 test suites / 141 cases).
+1. Chạy toàn bộ bộ kiểm thử tự động Unit & Integration Tests (`sh ./mvnw -q test` / `./mvnw test -B` — 54 file / 50 suite / 347 lượt thực thi, gồm 16 ca Testcontainers PostgreSQL 16).
 2. Biên dịch & đóng gói production JAR (`./mvnw package -DskipTests -B`) để đảm bảo nhánh `main` luôn sạch build trước khi Render tự động deploy.
 
 ---
@@ -198,7 +198,7 @@ Workflow [.github/workflows/backend.yml](../.github/workflows/backend.yml) tự 
 
 | Triệu chứng | Nguyên nhân phổ biến | Cách khắc phục |
 |---|---|---|
-| Timeout ở request đầu tiên khi mở Frontend live | Render Free Tier đang ở trạng thái ngủ (cold-start) | Mở trước `https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html` và đợi 1–2.5 phút cho server khởi động xong. |
+| Timeout ở request đầu tiên khi mở Frontend live | Render Free Tier đang ở trạng thái ngủ (cold-start) | Mở trước `https://vivuviet-backend-abq6.onrender.com/swagger-ui/index.html` và đợi 1–2,5 phút cho server khởi động xong. |
 | Lỗi `Connection refused` tới PostgreSQL khi chạy local | Container `postgres` chưa chạy hoặc sai cổng (`5432` vs `5433`) | Chạy `docker compose up -d postgres` và kiểm tra `DB_URL=jdbc:postgresql://localhost:5433/vivuviet`. |
 | Lỗi `Flyway` / `Schema-validation: missing table` | DB cũ có schema lệch với migration `V1..V8` | Với local: chạy `docker compose down -v && docker compose up --build -d`. |
 | Frontend bị chặn `CORS error` khi gọi Backend trên Render | Domain FE chưa có trong `APP_CORS_ALLOWED_ORIGINS` hoặc còn dấu `/` cuối / dấu `"` | Cập nhật `APP_CORS_ALLOWED_ORIGINS` đúng chuẩn (không có `/` cuối URL, không bọc `"`) và redeploy Backend. |
