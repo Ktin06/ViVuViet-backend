@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -109,7 +110,7 @@ class TripAssignmentOverlapIntegrationTests extends AbstractTripIntegrationTest 
 
     @Test
     void updateDraftScheduleIntoOverlap_returnsConflictAndKeepsOldTimes() {
-        var base = OffsetDateTime.now(ZoneOffset.UTC).plusDays(6);
+        var base = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS).plusDays(6);
         scheduledWithVehicleAndDriver(base);
         OffsetDateTime draftDeparture = base.plusDays(1);
         Trip draft = saveTrip(route, "OVA-" + unique(), draftDeparture, TripStatus.DRAFT, TripSalesStatus.CLOSED);
@@ -123,7 +124,7 @@ class TripAssignmentOverlapIntegrationTests extends AbstractTripIntegrationTest 
 
     @Test
     void updateDraftScheduleToFreeSlot_thenPublishSucceeds() {
-        var base = OffsetDateTime.now(ZoneOffset.UTC).plusDays(7);
+        var base = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS).plusDays(7);
         scheduledWithVehicleAndDriver(base);
         Trip draft = saveTrip(route, "OVC-" + unique(), base.plusDays(1), TripStatus.DRAFT, TripSalesStatus.CLOSED);
         tripService.assignTrip(company.getId(), draft.getId(), assignRequest(vehicleA, driverUserA), admin);

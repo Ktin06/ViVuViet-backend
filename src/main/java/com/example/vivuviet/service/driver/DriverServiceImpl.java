@@ -52,6 +52,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -358,7 +359,7 @@ public class DriverServiceImpl implements DriverService {
         collection.setTicket(ticket);
         collection.setCollectedAmount(request.getCollectedAmount());
         collection.setCollectedBy(user);
-        collection.setCollectedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        collection.setCollectedAt(OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS));
         try {
             collection = ticketCollectionRepository.saveAndFlush(collection);
         } catch (DataIntegrityViolationException ex) {
