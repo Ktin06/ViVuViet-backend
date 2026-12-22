@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -62,10 +64,17 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
             select b.trip.id as tripId, t.status as status, count(t.id) as ticketCount
             from Ticket t
             join t.booking b
-            where b.trip.id in :tripIds and t.status in ('HOLDING', 'CONFIRMED')
+            where b.trip.id in :tripIds
+              and (t.status = 'CONFIRMED' or (t.status = 'HOLDING' and b.holdExpiresAt > :now))
             group by b.trip.id, t.status
             """)
-    List<TripTicketStatusCountProjection> countActiveByTripIds(@Param("tripIds") Collection<UUID> tripIds);
+    List<TripTicketStatusCountProjection> countActiveByTripIdsAt(
+            @Param("tripIds") Collection<UUID> tripIds, @Param("now") OffsetDateTime now);
+
+    /** Giữ chỗ đã quá hạn không còn chiếm ghế, dù trạng thái trong DB chưa được chuyển sang EXPIRED (AC-59.2). */
+    default List<TripTicketStatusCountProjection> countActiveByTripIds(Collection<UUID> tripIds) {
+        return countActiveByTripIdsAt(tripIds, OffsetDateTime.now(ZoneOffset.UTC));
+    }
 
     @Query("""
             select t from Ticket t
