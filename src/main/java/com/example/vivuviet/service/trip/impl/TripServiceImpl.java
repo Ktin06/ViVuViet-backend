@@ -230,7 +230,10 @@ public class TripServiceImpl implements TripService {
                 .collect(Collectors.toMap(TicketCollection::getTicketId, Function.identity()));
 
         int confirmed = (int) tickets.stream().filter(t -> t.getStatus() == TicketStatus.CONFIRMED).count();
-        int held = (int) tickets.stream().filter(t -> t.getStatus() == TicketStatus.HOLDING).count();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        int held = (int) tickets.stream()
+                .filter(t -> t.getStatus() == TicketStatus.HOLDING && t.getBooking().getHoldExpiresAt().isAfter(now))
+                .count();
         TripResponse.SeatSummary seatSummary = buildSeatSummary(totalSeats, confirmed, held);
 
         List<TripDetailResponse.PassengerItem> passengers = tickets.stream()
