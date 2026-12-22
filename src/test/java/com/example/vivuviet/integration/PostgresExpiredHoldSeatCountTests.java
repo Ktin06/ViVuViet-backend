@@ -64,6 +64,15 @@ class PostgresExpiredHoldSeatCountTests extends AbstractPostgresIntegrationTest 
         assertThat(adminList().getSeatSummary().getConfirmedSeats()).isEqualTo(1);
     }
 
+    @Test
+    void expiredHold_isNotCountedInAdminTripDetail() {
+        occupySeat(BookingStatus.HOLDING, TicketStatus.HOLDING, -1);
+        var detail = tripService.getCompanyTripDetail(company.getId(), trip.getId());
+        assertThat(detail.getTrip().getAvailableSeats()).isEqualTo(1);
+        assertThat(detail.getSeats().getHeldSeats()).isZero();
+        assertThat(detail.getActiveTicketCount()).isZero();
+    }
+
     private void occupySeat(BookingStatus bookingStatus, TicketStatus ticketStatus, int expiresInMinutes) {
         var seat = snapshotSeats(trip, saveVehicle(company, 1, "A1"), "A1").get(0);
         var booking = saveBooking(trip, saveUser("Khách"), bookingStatus,
