@@ -2,9 +2,11 @@ package com.example.vivuviet.repository.company;
 
 import com.example.vivuviet.entity.company.DriverProfile;
 import com.example.vivuviet.util.Enums.DriverProfileStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -33,6 +35,11 @@ public interface DriverProfileRepository extends JpaRepository<DriverProfile, UU
               and c.status = 'ACTIVE'
             """)
     Optional<DriverProfile> findActiveByUserId(@Param("userId") UUID userId);
+
+    /** Khóa dòng tài xế để việc kiểm tra trùng lịch của cùng một tài xế chạy tuần tự (BR-23). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select dp from DriverProfile dp where dp.id = :id")
+    Optional<DriverProfile> lockById(@Param("id") UUID id);
 
     boolean existsByMembershipUserId(UUID userId);
 

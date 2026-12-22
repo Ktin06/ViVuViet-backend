@@ -439,6 +439,7 @@ public class TripServiceImpl implements TripService {
                 || driverProfile.getMembership().getUser().getAccountStatus() != UserAccountStatus.ACTIVE) {
             throw ApplicationException.conflict("Tài xế đang bị khóa hoặc ngừng hoạt động");
         }
+        driverProfileRepository.lockById(driverProfile.getId());
 
         if (vehicleAssignmentRepository.hasVehicleTimeConflict(
                 vehicle.getId(), VehicleAssignmentStatus.ACTIVE, tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
@@ -536,6 +537,8 @@ public class TripServiceImpl implements TripService {
                         && dp.getMembership().getUser().getAccountStatus() != UserAccountStatus.ACTIVE)) {
             throw ApplicationException.conflict("Tài xế được phân công đang bị khóa hoặc ngừng hoạt động");
         }
+        // Luôn khóa theo thứ tự chuyến -> xe -> tài xế để tránh deadlock với assignTrip
+        driverProfileRepository.lockById(dp.getId());
 
         if (vehicleAssignmentRepository.hasVehicleTimeConflict(
                 vehicle.getId(), VehicleAssignmentStatus.ACTIVE, tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
