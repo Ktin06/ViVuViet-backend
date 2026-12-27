@@ -76,6 +76,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -368,6 +369,12 @@ public class TripServiceImpl implements TripService {
     @Override
     @Transactional
     public TripResponse updateTrip(UUID companyId, UUID tripId, UpdateTripRequest request) {
+        return updateTrip(companyId, tripId, request, null);
+    }
+
+    @Override
+    @Transactional
+    public TripResponse updateTrip(UUID companyId, UUID tripId, UpdateTripRequest request, UserAccount actor) {
         requireActiveCompany(companyId);
         Trip trip = tripRepository.findByIdAndCompanyIdForUpdate(tripId, companyId)
                 .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy chuyến xe"));
@@ -406,20 +413,32 @@ public class TripServiceImpl implements TripService {
 
         validateSchedule(trip.getDepartureAt(), trip.getExpectedArrivalAt(), trip.getBookingCutoffAt());
 
+        // Xét trùng lịch theo giờ mới với đúng xe và tài xế sau khi lưu, không phải xe và tài xế cũ.
+        Vehicle newVehicle = request.getVehicleId() != null
+                ? lockAssignableVehicle(companyId, request.getVehicleId()) : null;
+        DriverProfile newDriver = request.getDriverId() != null
+                ? lockAssignableDriver(companyId, request.getDriverId()) : null;
         TripVehicleAssignment activeVehicle = vehicleAssignmentRepository.findActiveByTripId(tripId).orElse(null);
-        if (activeVehicle != null && vehicleAssignmentRepository.hasVehicleTimeConflict(
-                activeVehicle.getVehicle().getId(), VehicleAssignmentStatus.ACTIVE,
-                tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
-            throw ApplicationException.conflict("Xe đang bị trùng lịch chạy với một chuyến khác");
-        }
         TripDriverAssignment activeDriver = driverAssignmentRepository
                 .findActiveByTripIdAndDutyRole(tripId, DriverDutyRole.PRIMARY).orElse(null);
-        if (activeDriver != null && driverAssignmentRepository.hasDriverTimeConflict(
-                activeDriver.getDriverProfile().getId(), tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
-            throw ApplicationException.conflict("Tài xế đang bị trùng lịch chạy với một chuyến khác");
-        }
+        UUID vehicleId = newVehicle != null ? newVehicle.getId()
+                : (activeVehicle != null ? activeVehicle.getVehicle().getId() : null);
+        UUID driverProfileId = newDriver != null ? newDriver.getId()
+                : (activeDriver != null ? activeDriver.getDriverProfile().getId() : null);
+        requireNoTimeConflict(trip, vehicleId, driverProfileId);
 
-        return toBaseTripResponse(tripRepository.saveAndFlush(trip));
+        trip = tripRepository.saveAndFlush(trip);
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        if (newVehicle != null) {
+            activeVehicle = applyVehicle(trip, newVehicle, actor, now);
+        }
+        if (newDriver != null) {
+            activeDriver = applyDriver(trip, newDriver, actor, now);
+        }
+        if (newVehicle != null || newDriver != null) {
+            publishAssigned(trip, activeVehicle, activeDriver, actor, now);
+        }
+        return toBaseTripResponse(trip);
     }
 
     @Override
@@ -433,77 +452,15 @@ public class TripServiceImpl implements TripService {
             throw ApplicationException.conflict("Không thể phân công chuyến đã hoàn thành hoặc đã hủy");
         }
 
-        Vehicle vehicle = vehicleRepository.findByIdAndCompanyIdForUpdate(request.getVehicleId(), companyId)
-                .filter(v -> v.getStatus() == VehicleStatus.ACTIVE)
-                .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy xe đang hoạt động thuộc nhà xe"));
-
-        DriverProfile driverProfile = driverProfileRepository.findByCompanyIdAndUserId(companyId, request.getDriverId())
-                .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy tài xế thuộc nhà xe"));
-        if (driverProfile.getStatus() != DriverProfileStatus.ACTIVE
-                || driverProfile.getMembership().getStatus() != CompanyMemberStatus.ACTIVE
-                || driverProfile.getMembership().getUser().getAccountStatus() != UserAccountStatus.ACTIVE) {
-            throw ApplicationException.conflict("Tài xế đang bị khóa hoặc ngừng hoạt động");
-        }
-        driverProfileRepository.lockById(driverProfile.getId());
-
-        if (vehicleAssignmentRepository.hasVehicleTimeConflict(
-                vehicle.getId(), VehicleAssignmentStatus.ACTIVE, tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
-            throw ApplicationException.conflict("Xe đang bị trùng lịch chạy với một chuyến khác");
-        }
-        if (driverAssignmentRepository.hasDriverTimeConflict(
-                driverProfile.getId(), tripId, trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
-            throw ApplicationException.conflict("Tài xế đang bị trùng lịch chạy với một chuyến khác");
-        }
+        Vehicle vehicle = lockAssignableVehicle(companyId, request.getVehicleId());
+        DriverProfile driverProfile = lockAssignableDriver(companyId, request.getDriverId());
+        requireNoTimeConflict(trip, vehicle.getId(), driverProfile.getId());
 
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
 
-        // 1. Update Vehicle Assignment (preserving replacement history)
-        TripVehicleAssignment activeVehicle = vehicleAssignmentRepository.findActiveByTripId(tripId).orElse(null);
-        boolean vehicleChanged = activeVehicle == null || !activeVehicle.getVehicle().getId().equals(vehicle.getId());
-        if (vehicleChanged || trip.getStatus() == TripStatus.DRAFT) {
-            snapshotSeatsForTrip(trip, vehicle);
-        }
-        if (vehicleChanged) {
-            if (activeVehicle != null) {
-                activeVehicle.setStatus(VehicleAssignmentStatus.REPLACED);
-                activeVehicle.setUnassignedAt(now);
-                vehicleAssignmentRepository.saveAndFlush(activeVehicle);
-            }
-            TripVehicleAssignment nextVehicle = new TripVehicleAssignment();
-            nextVehicle.setTrip(trip);
-            nextVehicle.setVehicle(vehicle);
-            nextVehicle.setStatus(VehicleAssignmentStatus.ACTIVE);
-            nextVehicle.setAssignedBy(actor);
-            nextVehicle.setAssignedAt(now);
-            activeVehicle = vehicleAssignmentRepository.saveAndFlush(nextVehicle);
-        }
-
-        // 2. Update Primary Driver Assignment (preserving replacement history)
-        TripDriverAssignment activeDriver = driverAssignmentRepository
-                .findActiveByTripIdAndDutyRole(tripId, DriverDutyRole.PRIMARY).orElse(null);
-        boolean driverChanged = activeDriver == null
-                || !activeDriver.getDriverProfile().getId().equals(driverProfile.getId());
-        if (driverChanged) {
-            if (activeDriver != null) {
-                activeDriver.setAssignmentStatus(DriverAssignmentStatus.REPLACED);
-                driverAssignmentRepository.saveAndFlush(activeDriver);
-            }
-            TripDriverAssignment nextDriver = new TripDriverAssignment();
-            nextDriver.setTrip(trip);
-            nextDriver.setDriverProfile(driverProfile);
-            nextDriver.setDutyRole(DriverDutyRole.PRIMARY);
-            nextDriver.setAssignmentStatus(DriverAssignmentStatus.ASSIGNED);
-            nextDriver.setAssignedBy(actor);
-            nextDriver.setAssignedAt(now);
-            activeDriver = driverAssignmentRepository.saveAndFlush(nextDriver);
-        }
-
-        eventPublisher.publishEvent(new TripStateChangedEvent(
-                trip,
-                TripHistoryEventType.ASSIGNED,
-                now,
-                actor,
-                vehicle.getPlateNormalized() + " · " + driverProfile.getMembership().getUser().getFullName()));
+        TripVehicleAssignment activeVehicle = applyVehicle(trip, vehicle, actor, now);
+        TripDriverAssignment activeDriver = applyDriver(trip, driverProfile, actor, now);
+        publishAssigned(trip, activeVehicle, activeDriver, actor, now);
 
         return toAssignmentSummary(trip, activeVehicle, activeDriver);
     }
@@ -771,6 +728,96 @@ public class TripServiceImpl implements TripService {
             return seat;
         }).toList();
         tripSeatRepository.saveAllAndFlush(snapshot);
+    }
+
+    /** Khóa xe và kiểm tra xe đang hoạt động, dùng chung cho phân công và sửa chuyến nháp. */
+    private Vehicle lockAssignableVehicle(UUID companyId, UUID vehicleId) {
+        return vehicleRepository.findByIdAndCompanyIdForUpdate(vehicleId, companyId)
+                .filter(v -> v.getStatus() == VehicleStatus.ACTIVE)
+                .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy xe đang hoạt động thuộc nhà xe"));
+    }
+
+    private DriverProfile lockAssignableDriver(UUID companyId, UUID driverUserId) {
+        DriverProfile driverProfile = driverProfileRepository.findByCompanyIdAndUserId(companyId, driverUserId)
+                .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy tài xế thuộc nhà xe"));
+        if (driverProfile.getStatus() != DriverProfileStatus.ACTIVE
+                || driverProfile.getMembership().getStatus() != CompanyMemberStatus.ACTIVE
+                || driverProfile.getMembership().getUser().getAccountStatus() != UserAccountStatus.ACTIVE) {
+            throw ApplicationException.conflict("Tài xế đang bị khóa hoặc ngừng hoạt động");
+        }
+        driverProfileRepository.lockById(driverProfile.getId());
+        return driverProfile;
+    }
+
+    /** vehicleId hoặc driverProfileId bằng null thì bỏ qua phần đó. */
+    private void requireNoTimeConflict(Trip trip, UUID vehicleId, UUID driverProfileId) {
+        if (vehicleId != null && vehicleAssignmentRepository.hasVehicleTimeConflict(
+                vehicleId, VehicleAssignmentStatus.ACTIVE,
+                trip.getId(), trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
+            throw ApplicationException.conflict("Xe đang bị trùng lịch chạy với một chuyến khác");
+        }
+        if (driverProfileId != null && driverAssignmentRepository.hasDriverTimeConflict(
+                driverProfileId, trip.getId(), trip.getDepartureAt(), trip.getExpectedArrivalAt())) {
+            throw ApplicationException.conflict("Tài xế đang bị trùng lịch chạy với một chuyến khác");
+        }
+    }
+
+    /** Gán xe cho chuyến, giữ lại lịch sử xe cũ và chép sơ đồ ghế khi cần. */
+    private TripVehicleAssignment applyVehicle(Trip trip, Vehicle vehicle, UserAccount actor, OffsetDateTime now) {
+        TripVehicleAssignment activeVehicle = vehicleAssignmentRepository.findActiveByTripId(trip.getId()).orElse(null);
+        boolean vehicleChanged = activeVehicle == null || !activeVehicle.getVehicle().getId().equals(vehicle.getId());
+        if (vehicleChanged || trip.getStatus() == TripStatus.DRAFT) {
+            snapshotSeatsForTrip(trip, vehicle);
+        }
+        if (vehicleChanged) {
+            if (activeVehicle != null) {
+                activeVehicle.setStatus(VehicleAssignmentStatus.REPLACED);
+                activeVehicle.setUnassignedAt(now);
+                vehicleAssignmentRepository.saveAndFlush(activeVehicle);
+            }
+            TripVehicleAssignment nextVehicle = new TripVehicleAssignment();
+            nextVehicle.setTrip(trip);
+            nextVehicle.setVehicle(vehicle);
+            nextVehicle.setStatus(VehicleAssignmentStatus.ACTIVE);
+            nextVehicle.setAssignedBy(actor);
+            nextVehicle.setAssignedAt(now);
+            activeVehicle = vehicleAssignmentRepository.saveAndFlush(nextVehicle);
+        }
+        return activeVehicle;
+    }
+
+    /** Gán tài xế chính cho chuyến, giữ lại lịch sử tài xế cũ. */
+    private TripDriverAssignment applyDriver(Trip trip, DriverProfile driverProfile, UserAccount actor, OffsetDateTime now) {
+        TripDriverAssignment activeDriver = driverAssignmentRepository
+                .findActiveByTripIdAndDutyRole(trip.getId(), DriverDutyRole.PRIMARY).orElse(null);
+        boolean driverChanged = activeDriver == null
+                || !activeDriver.getDriverProfile().getId().equals(driverProfile.getId());
+        if (driverChanged) {
+            if (activeDriver != null) {
+                activeDriver.setAssignmentStatus(DriverAssignmentStatus.REPLACED);
+                driverAssignmentRepository.saveAndFlush(activeDriver);
+            }
+            TripDriverAssignment nextDriver = new TripDriverAssignment();
+            nextDriver.setTrip(trip);
+            nextDriver.setDriverProfile(driverProfile);
+            nextDriver.setDutyRole(DriverDutyRole.PRIMARY);
+            nextDriver.setAssignmentStatus(DriverAssignmentStatus.ASSIGNED);
+            nextDriver.setAssignedBy(actor);
+            nextDriver.setAssignedAt(now);
+            activeDriver = driverAssignmentRepository.saveAndFlush(nextDriver);
+        }
+        return activeDriver;
+    }
+
+    private void publishAssigned(
+            Trip trip, TripVehicleAssignment vehicle, TripDriverAssignment driver, UserAccount actor, OffsetDateTime now) {
+        String description = Stream.of(
+                        vehicle != null ? vehicle.getVehicle().getPlateNormalized() : null,
+                        driver != null ? driver.getDriverProfile().getMembership().getUser().getFullName() : null)
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining(" · "));
+        eventPublisher.publishEvent(new TripStateChangedEvent(
+                trip, TripHistoryEventType.ASSIGNED, now, actor, description));
     }
 
     private BusCompany requireActiveCompany(UUID companyId) {

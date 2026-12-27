@@ -82,9 +82,11 @@ public class CompanyTripController {
     public BaseResponse<TripResponse> updateTrip(
             @PathVariable UUID companyId,
             @PathVariable UUID tripId,
-            @Valid @RequestBody BaseRequest<UpdateTripRequest> request
+            @Valid @RequestBody BaseRequest<UpdateTripRequest> request,
+            Authentication authentication
     ) {
-        return BaseResponse.ok(tripService.updateTrip(companyId, tripId, request.getWsRequest()));
+        return BaseResponse.ok(tripService.updateTrip(
+                companyId, tripId, request.getWsRequest(), CompanyAuthorization.requireUser(authentication)));
     }
 
     @PutMapping("/{tripId}/assignment")
