@@ -8,11 +8,15 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
 @NoArgsConstructor
 public class UpdateTripRequest {
+
+    /** Tuyến mới của chuyến nháp; không gửi thì giữ nguyên tuyến hiện tại. */
+    private UUID routeId;
 
     @Size(max = 40)
     private String tripCode;
