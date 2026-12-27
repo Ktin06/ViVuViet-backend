@@ -440,6 +440,9 @@ public class BookingServiceImpl implements BookingService {
 
     private BookingResponse performCancel(Booking booking, UserAccount actor, String reason, boolean adminAction) {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        // Tài xế thu tiền khóa dòng vé (collectPayment). Khóa cùng dòng đó trước khi đọc khoản thu
+        // để không hủy đơn khi tiền đang được ghi nhận dở.
+        ticketRepository.findAllByBookingIdForUpdate(booking.getId());
         List<Ticket> tickets = ticketRepository.findAllByBookingId(booking.getId());
         Map<UUID, TicketCollection> collections = loadCollections(tickets);
 

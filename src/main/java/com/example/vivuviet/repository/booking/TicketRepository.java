@@ -28,6 +28,11 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
             """)
     List<Ticket> findAllByBookingId(@Param("bookingId") UUID bookingId);
 
+    /** Khóa các vé của đơn theo thứ tự id. Phải gọi trước khi đọc vé và khoản thu trong cùng transaction. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Ticket t where t.booking.id = :bookingId order by t.id")
+    List<Ticket> findAllByBookingIdForUpdate(@Param("bookingId") UUID bookingId);
+
     @Query("""
             select t from Ticket t
             join fetch t.tripSeat
