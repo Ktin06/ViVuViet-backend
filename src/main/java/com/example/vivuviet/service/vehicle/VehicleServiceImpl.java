@@ -261,6 +261,8 @@ public class VehicleServiceImpl implements VehicleService {
             }
         }
 
+        ensureLayoutNotUsedByPublishedTrip(vehicleId, request.getSeats());
+
         // Update in-place on the single SeatLayout (0 orphan records)
         SeatLayout layout = seatLayoutRepository.findByVehicleId(vehicleId).orElseGet(() -> {
             SeatLayout created = new SeatLayout();
@@ -291,6 +293,34 @@ public class VehicleServiceImpl implements VehicleService {
         vehicleRepository.saveAndFlush(vehicle);
 
         return toSeatLayoutResponse(layout, newSeats);
+    }
+
+    /**
+     * Chuyến đã mở bán bán vé theo bản chép sơ đồ ghế, nên đổi sơ đồ của xe lúc này sẽ bán quá số ghế thật.
+     * Chặn cả khi chưa có vé: đặt vé khóa dòng chuyến, còn ở đây khóa dòng xe, hai bên không chờ nhau.
+     * Mở bán (publishTrip) cũng khóa dòng xe nên không thể chen vào giữa lúc kiểm và lúc lưu.
+     */
+    private void ensureLayoutNotUsedByPublishedTrip(
+            UUID vehicleId, List<ConfigureVehicleSeatsRequest.SeatItem> requestedSeats) {
+        List<String> tripCodes = vehicleAssignmentRepository.findPublishedTripCodesByVehicleId(vehicleId);
+        if (tripCodes.isEmpty()) {
+            return;
+        }
+        Set<String> current = new HashSet<>();
+        seatLayoutRepository.findByVehicleId(vehicleId).ifPresent(layout -> seatLayoutSeatRepository
+                .findAllBySeatLayoutIdOrderByRowNoAscColumnNoAsc(layout.getId())
+                .forEach(s -> current.add(seatKey(s.getSeatCode(), s.getRowNo(), s.getColumnNo()))));
+        Set<String> requested = new HashSet<>();
+        requestedSeats.forEach(s -> requested.add(
+                seatKey(s.getSeatCode().trim().toUpperCase(), s.getRowNo(), s.getColumnNo())));
+        if (!current.equals(requested)) {
+            throw ApplicationException.conflict("Xe đang được dùng cho chuyến " + String.join(", ", tripCodes)
+                    + " đã mở bán, không thể đổi sơ đồ ghế");
+        }
+    }
+
+    private static String seatKey(String seatCode, Integer rowNo, Integer columnNo) {
+        return seatCode + "@" + rowNo + ":" + columnNo;
     }
 
     @Override

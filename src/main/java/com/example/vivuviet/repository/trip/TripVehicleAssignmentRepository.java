@@ -32,6 +32,17 @@ public interface TripVehicleAssignmentRepository extends JpaRepository<TripVehic
 
     boolean existsByVehicleId(UUID vehicleId);
 
+    /** Các chuyến đã mở bán hoặc đang chạy bằng xe này, tức các chuyến đã chép sơ đồ ghế của xe để bán vé. */
+    @Query("""
+            select t.tripCode from TripVehicleAssignment a
+            join a.trip t
+            where a.vehicle.id = :vehicleId
+              and a.status = 'ACTIVE'
+              and t.status in ('SCHEDULED', 'IN_PROGRESS')
+            order by t.departureAt
+            """)
+    List<String> findPublishedTripCodesByVehicleId(@Param("vehicleId") UUID vehicleId);
+
     @Query("""
             select count(a) > 0 from TripVehicleAssignment a
             join a.trip t
