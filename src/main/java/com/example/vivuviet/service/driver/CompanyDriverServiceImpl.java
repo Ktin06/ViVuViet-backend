@@ -246,6 +246,10 @@ public class CompanyDriverServiceImpl implements CompanyDriverService {
         }
         profile.setStatusNote(trimOrNull(request.getNote()));
         driverProfileRepository.saveAndFlush(profile);
+        if (profile.getStatus() == DriverProfileStatus.SUSPENDED) {
+            // Thu hồi phiên đang mở để tài xế bị khóa không tự gia hạn đăng nhập (AC-13.1.1).
+            authSessionRepository.revokeAllByUserId(user.getId(), OffsetDateTime.now(ZoneOffset.UTC));
+        }
 
         return toDriverResponse(profile, 0L);
     }
