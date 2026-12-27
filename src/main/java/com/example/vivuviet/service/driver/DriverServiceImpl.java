@@ -231,6 +231,9 @@ public class DriverServiceImpl implements DriverService {
     @Transactional
     public DriverTripResponse updateTripStatus(UserAccount user, UUID tripId, UpdateTripStatusRequest request) {
         DriverProfile profile = requireActiveDriverProfile(user);
+        // Khóa chuyến trước khi đọc phân công: phải đợi việc hủy chuyến xong rồi mới xét trạng thái,
+        // và Hibernate không giữ lại bản chuyến đọc từ trước khi có khóa.
+        tripRepository.findAssignedTripForUpdate(tripId, profile.getId());
         TripDriverAssignment assignment = requireDriverAssignment(profile, tripId);
         Trip trip = assignment.getTrip();
 

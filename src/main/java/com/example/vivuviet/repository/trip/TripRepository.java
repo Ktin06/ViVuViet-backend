@@ -50,6 +50,20 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @Query("select t from Trip t join fetch t.route r join fetch r.company where t.id = :tripId and r.company.id = :companyId")
     Optional<Trip> findByIdAndCompanyIdForUpdate(@Param("tripId") UUID tripId, @Param("companyId") UUID companyId);
 
+    /** Khóa chuyến cho tài xế đang được phân công; người không được phân công không khóa được chuyến. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select t from Trip t
+            where t.id = :tripId
+              and exists (
+                  select a.id from TripDriverAssignment a
+                  where a.trip.id = t.id
+                    and a.driverProfile.id = :driverProfileId
+                    and a.assignmentStatus not in ('REJECTED', 'REPLACED'))
+            """)
+    Optional<Trip> findAssignedTripForUpdate(
+            @Param("tripId") UUID tripId, @Param("driverProfileId") UUID driverProfileId);
+
     @Query("""
             select count(t) > 0 from Trip t
             where t.route.company.id = :companyId
