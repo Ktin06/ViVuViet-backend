@@ -45,7 +45,7 @@ flowchart TD
 | **Config & Security** | `config`, `security` | Cấu hình Spring Security stateless JWT, CORS, OpenAPI/Swagger, kiểm tra quyền theo `companyId` (`CompanyAuthorization`), seed dữ liệu demo (`DemoDataSeeder`). |
 | **Controller (MVC)** | `controller.{auth,common,company,customer,driver}` | Nhận HTTP Request, validate DTO (`@Valid`), trả về `BaseResponse<T>` chuẩn hóa. Tối ưu 1–2 API/màn hình (không gọi N+1). |
 | **Service** | `service.*` | Xử lý toàn bộ nghiệp vụ, transaction (`@Transactional`), pessimistic lock đặt ghế, kiểm tra trùng lịch xe/tài xế, tính toán thống kê. |
-| **Strategy & Event** | `strategy.*`, `event.*` | Tách biệt thuật toán tính giá vé, bộ lọc trạng thái đặt vé (7 chế độ) và ghi nhận lịch sử chuyển trạng thái chuyến xe bất đồng bộ/tách rời qua Observer. |
+| **Strategy & Event** | `strategy.*`, `event.*` | Tách biệt thuật toán tính giá vé, bộ lọc trạng thái đặt vé (7 chế độ) và ghi nhận lịch sử chuyển trạng thái chuyến xe tách rời qua Observer. Observer chạy **đồng bộ, trong cùng transaction** với nghiệp vụ (`@EventListener`, không dùng `@Async`): lịch sử được lưu hoặc hủy cùng với thay đổi của chuyến. |
 | **Repository & Entity** | `repository.*`, `entity.*` | Ánh xạ JPA Entity ↔ PostgreSQL 16 với `hibernate.ddl-auto=validate` đảm bảo khớp 100% schema Flyway. |
 | **Exception** | `exception` | `GlobalExceptionHandler` ánh xạ tập trung `ApplicationException` và lỗi validation sang mã lỗi chuẩn (`ApplicationCode`). |
 
