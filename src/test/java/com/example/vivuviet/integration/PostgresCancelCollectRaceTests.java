@@ -45,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * DR 07: khách hủy đơn đúng lúc tài xế thu tiền thì chỉ một bên được thành công.
  * Đơn đã thu tiền thì khách không tự hủy được; đơn đã hủy thì tài xế không thu tiền được.
  */
-class PostgresCancelCollectRaceTests extends AbstractPostgresIntegrationTest {
+class PostgresCancelCollectRaceTests extends AbstractReviewIntegrationTest {
 
     @Autowired private DriverService driverService;
     @Autowired private BookingService bookingService;

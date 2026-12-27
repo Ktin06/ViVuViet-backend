@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * DR 06: nhà xe hủy chuyến đúng lúc tài xế bấm xuất bến thì chỉ một bên được thành công.
  * Trước khi sửa, tài xế ghi đè IN_PROGRESS lên chuyến vừa hủy và xóa mất thời điểm, lý do hủy.
  */
-class PostgresCancelDepartRaceTests extends AbstractPostgresIntegrationTest {
+class PostgresCancelDepartRaceTests extends AbstractReviewIntegrationTest {
 
     @Autowired private DriverService driverService;
     @Autowired private TripService tripService;

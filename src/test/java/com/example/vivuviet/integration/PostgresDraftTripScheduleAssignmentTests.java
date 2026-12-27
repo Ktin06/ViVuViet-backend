@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * DR 11: đổi giờ cùng lúc với đổi xe hoặc tài xế của chuyến nháp phải được xét theo cặp mới (giờ mới, xe mới),
  * không được so giờ mới với xe cũ. Gửi JSON qua HTTP để bản chưa sửa nhận yêu cầu và bỏ qua trường lạ.
  */
-class PostgresDraftTripScheduleAssignmentTests extends AbstractPostgresIntegrationTest {
+class PostgresDraftTripScheduleAssignmentTests extends AbstractReviewIntegrationTest {
 
     @Autowired private WebApplicationContext context;
     @Autowired private Filter springSecurityFilterChain;

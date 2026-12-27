@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Giao dịch A được giữ mở sau khi publish để thứ tự chạy luôn giống nhau ở mọi lần chạy.
  * Chạy trên PostgreSQL vì H2 khóa rộng hơn và che mất lỗi.
  */
-class PostgresDriverPublishRaceTests extends AbstractPostgresIntegrationTest {
+class PostgresDriverPublishRaceTests extends AbstractReviewIntegrationTest {
 
     @Autowired private TripService tripService;
     @Autowired private PlatformTransactionManager transactionManager;

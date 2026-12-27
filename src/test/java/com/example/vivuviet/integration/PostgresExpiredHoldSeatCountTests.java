@@ -21,7 +21,7 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** AC-59.2: giữ chỗ quá 5 phút thì ghế phải khả dụng lại, kể cả khi chưa ai mở chi tiết chuyến. */
-class PostgresExpiredHoldSeatCountTests extends AbstractPostgresIntegrationTest {
+class PostgresExpiredHoldSeatCountTests extends AbstractReviewIntegrationTest {
 
     @Autowired private TripService tripService;
 

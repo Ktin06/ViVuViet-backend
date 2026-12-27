@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * DR 09: đổi tuyến của chuyến nháp phải được lưu xuống database.
  * Gửi JSON qua HTTP để bản gốc (chưa có trường routeId) nhận yêu cầu và im lặng bỏ qua, đúng như lỗi đã báo.
  */
-class PostgresDraftTripRouteUpdateTests extends AbstractPostgresIntegrationTest {
+class PostgresDraftTripRouteUpdateTests extends AbstractReviewIntegrationTest {
 
     @Autowired private WebApplicationContext context;
     @Autowired private Filter springSecurityFilterChain;

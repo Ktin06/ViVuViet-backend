@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * DR 12: Admin khóa tài xế thì tài xế không được dùng tiếp chức năng tài xế,
  * cả bằng phiên đang mở lẫn bằng lần đăng nhập mới.
  */
-class PostgresSuspendedDriverAccessTests extends AbstractPostgresIntegrationTest {
+class PostgresSuspendedDriverAccessTests extends AbstractReviewIntegrationTest {
 
     @Autowired private WebApplicationContext context;
     @Autowired private Filter springSecurityFilterChain;

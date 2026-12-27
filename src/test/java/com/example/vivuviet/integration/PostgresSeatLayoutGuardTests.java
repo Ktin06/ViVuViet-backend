@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** DR 08: xe đang phục vụ chuyến đã mở bán thì không được đổi sơ đồ ghế, nếu không sẽ bán quá số ghế thật. */
-class PostgresSeatLayoutGuardTests extends AbstractPostgresIntegrationTest {
+class PostgresSeatLayoutGuardTests extends AbstractReviewIntegrationTest {
 
     private static final String[] EIGHT = {"A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"};
     private static final String[] FOUR = {"A1", "A2", "A3", "A4"};
