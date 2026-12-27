@@ -27,6 +27,8 @@ public interface TripService {
 
     TripResponse updateTrip(UUID companyId, UUID tripId, UpdateTripRequest request);
 
+    TripResponse updateTrip(UUID companyId, UUID tripId, UpdateTripRequest request, UserAccount actor);
+
     TripResponse.AssignmentSummary assignTrip(UUID companyId, UUID tripId, AssignTripRequest request, UserAccount actor);
 
     TripResponse publishTrip(UUID companyId, UUID tripId, UserAccount actor);

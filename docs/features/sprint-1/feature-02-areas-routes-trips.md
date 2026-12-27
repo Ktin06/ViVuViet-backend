@@ -62,6 +62,7 @@
    - Chỉ cho sửa chuyến đang `DRAFT + CLOSED`.
    - Nếu đổi `departureAt` mà không gửi `expectedArrivalAt`/`bookingCutoffAt` → tự tịnh tiến theo độ lệch `Duration.between(oldDeparture, newDeparture)`.
    - Nếu chuyến nháp đã phân công xe/tài xế, khung giờ sau khi sửa không được chồng lấn với chuyến `SCHEDULED / IN_PROGRESS` khác của xe/tài xế đó (`409 Conflict`).
+   - Gửi kèm `vehicleId`/`driverId` thì xét trùng lịch theo giờ mới với xe, tài xế **mới**, rồi lưu giờ và phân công trong cùng một transaction; lỗi ở bước nào cũng không lưu dở dang.
 3. **Mở bán chuyến (`POST .../trips/{tripId}/publish`):**
    - Idempotent: đã `SCHEDULED + OPEN` thì hết hạn giữ chỗ quá hạn và trả về trạng thái kèm `availableSeats` / `seatSummary` thực tế hiện tại.
    - Chỉ mở bán từ `DRAFT + CLOSED`; bắt buộc `bookingCutoffAt > now`, `fareAmount > 0`, đã có `trip_vehicle_assignments (ACTIVE)` với xe `ACTIVE` đã cấu hình sơ đồ ghế khớp `passengerCapacity`, đã có `trip_driver_assignments (PRIMARY)` đang `ACTIVE`, và không chồng lấn lịch chạy với chuyến `SCHEDULED / IN_PROGRESS` khác của cùng xe hoặc tài xế (`409 Conflict`).

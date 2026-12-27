@@ -18,6 +18,10 @@ public class UpdateTripRequest {
     /** Tuyến mới của chuyến nháp; không gửi thì giữ nguyên tuyến hiện tại. */
     private UUID routeId;
 
+    /** Xe và tài xế mới, xét cùng giờ mới trong một lần lưu; không gửi thì giữ nguyên phân công hiện tại. */
+    private UUID vehicleId;
+    private UUID driverId;
+
     @Size(max = 40)
     private String tripCode;
 
