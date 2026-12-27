@@ -75,7 +75,7 @@ sequenceDiagram
 
 ---
 
-## SD-03: Điều hành phân công Xe & Tài xế + Observer History
+## SD-03: Điều hành phân công Xe & Tài xế, mở bán chuyến + Observer History
 
 ```mermaid
 sequenceDiagram
@@ -90,6 +90,7 @@ sequenceDiagram
     Admin->>Ctrl: PUT /bus-companies/{companyId}/trips/{tripId}/assignment
     Ctrl->>Auth: isAdmin(authentication, companyId) [COMPANY_ADMIN]
     Ctrl->>Svc: assignTrip(companyId, tripId, request, actor)
+    Svc->>DB: Khóa chuyến → khóa xe → khóa tài xế (SELECT ... FOR UPDATE)
     Svc->>DB: Kiểm tra trùng khung giờ xe & tài xế trong [departureAt, expectedArrivalAt]
     alt Trùng lịch xe/tài xế hoặc đổi xe sai sơ đồ ghế khi đã có booking
         Svc-->>Admin: 409 CONFLICT
@@ -100,6 +101,32 @@ sequenceDiagram
         Listener->>DB: INSERT trip_history_events
         Svc-->>Ctrl: TripResponse
         Ctrl-->>Admin: 200 OK
+    end
+
+    Note over Admin,DB: Mở bán chuyến (publish)
+    Admin->>Ctrl: POST /bus-companies/{companyId}/trips/{tripId}/publish
+    Ctrl->>Auth: isAdmin(authentication, companyId) [COMPANY_ADMIN]
+    Ctrl->>Svc: publishTrip(companyId, tripId, actor)
+    Svc->>DB: Khóa chuyến (SELECT ... FOR UPDATE)
+    alt Đã SCHEDULED + OPEN
+        Svc-->>Ctrl: TripResponse hiện tại (gọi lại không đổi gì)
+        Ctrl-->>Admin: 200 OK
+    else Không phải chuyến nháp, đã quá hạn đặt vé hoặc chưa đủ xe, tài xế
+        Svc-->>Admin: 409 CONFLICT / 400 BAD REQUEST
+    else Chuyến nháp đủ điều kiện
+        Svc->>DB: Khóa xe → khóa tài xế (cùng thứ tự với phân công để tránh deadlock)
+        Svc->>DB: Kiểm tra trùng khung giờ xe & tài xế với chuyến SCHEDULED / IN_PROGRESS khác
+        alt Trùng lịch
+            Svc-->>Admin: 409 CONFLICT
+        else Không trùng
+            Svc->>DB: Chép sơ đồ ghế của xe vào trip_seats (bỏ qua nếu đã giống)
+            Svc->>DB: UPDATE trips SET status = 'SCHEDULED', sales_status = 'OPEN'
+            Svc->>Pub: publishEvent(TripStateChangedEvent: PUBLISHED)
+            Pub->>Listener: onTripStateChanged(event) [đồng bộ, cùng transaction]
+            Listener->>DB: INSERT trip_history_events
+            Svc-->>Ctrl: TripResponse
+            Ctrl-->>Admin: 200 OK
+        end
     end
 ```
 
