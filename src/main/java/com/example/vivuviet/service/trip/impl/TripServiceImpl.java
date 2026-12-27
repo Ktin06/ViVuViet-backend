@@ -319,11 +319,7 @@ public class TripServiceImpl implements TripService {
     @Transactional
     public TripResponse createTrip(UUID companyId, CreateTripRequest request, UserAccount actor) {
         requireActiveCompany(companyId);
-        Route route = routeRepository.findByIdAndCompanyIdWithAreas(request.getRouteId(), companyId)
-                .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy tuyến đường"));
-        if (route.getStatus() != RouteStatus.ACTIVE) {
-            throw ApplicationException.badRequest("Tuyến đường đang tạm ngừng hoạt động");
-        }
+        Route route = requireActiveRoute(companyId, request.getRouteId());
 
         OffsetDateTime cutoff = request.getBookingCutoffAt() != null
                 ? request.getBookingCutoffAt()
@@ -386,6 +382,12 @@ public class TripServiceImpl implements TripService {
                 throw ApplicationException.conflict(ApplicationCode.USER_EXITS, "Mã chuyến đã tồn tại trong nhà xe");
             }
             trip.setTripCode(code);
+        }
+        if (request.getRouteId() != null && !request.getRouteId().equals(trip.getRoute().getId())) {
+            Route route = requireActiveRoute(companyId, request.getRouteId());
+            trip.setRoute(route);
+            // Giá vé đi theo tuyến mới; nếu yêu cầu có gửi fareAmount thì phần bên dưới ghi đè lại.
+            trip.setFareAmount(route.getBaseFareAmount());
         }
         if (request.getDepartureAt() != null) {
             Duration shift = Duration.between(trip.getDepartureAt(), request.getDepartureAt());
@@ -774,6 +776,15 @@ public class TripServiceImpl implements TripService {
     private BusCompany requireActiveCompany(UUID companyId) {
         return busCompanyRepository.findByIdAndStatus(companyId, BusCompanyStatus.ACTIVE)
                 .orElseThrow(() -> ApplicationException.notFound("Nhà xe không tồn tại hoặc đã ngừng hoạt động"));
+    }
+
+    private Route requireActiveRoute(UUID companyId, UUID routeId) {
+        Route route = routeRepository.findByIdAndCompanyIdWithAreas(routeId, companyId)
+                .orElseThrow(() -> ApplicationException.notFound("Không tìm thấy tuyến đường"));
+        if (route.getStatus() != RouteStatus.ACTIVE) {
+            throw ApplicationException.badRequest("Tuyến đường đang tạm ngừng hoạt động");
+        }
+        return route;
     }
 
     private void validateSchedule(OffsetDateTime departureAt, OffsetDateTime expectedArrivalAt, OffsetDateTime bookingCutoffAt) {
