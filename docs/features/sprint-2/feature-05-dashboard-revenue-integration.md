@@ -13,7 +13,7 @@
 - **Repositories:** `DashboardRepository` (query tổng hợp thuần SQL/JPQL theo `company_id` qua `routes`, có index hỗ trợ, không kéo entity lên RAM).
 - **Services & Controllers:**
   - `DashboardController` + `DashboardServiceImpl`: `GET /bus-companies/{companyId}/dashboard/overview` (gộp 6 API thành **1 API**).
-  - `RevenueController` + `RevenueAnalyticsService`: `GET /bus-companies/{companyId}/reports/revenue/overview` (gộp 3 API thành **1 API**).
+  - `RevenueController` + `RevenueServiceImpl`: `GET /bus-companies/{companyId}/reports/revenue/overview` (gộp 3 API thành **1 API**).
 - **Mở rộng `DemoDataSeeder`:** Seed thêm dữ liệu Sprint 2 (đơn `HOLDING`, `CONFIRMED`, `CANCELLED`, `EXPIRED`; vé đã đón/trả; biên nhận thu tiền mặt trong `ticket_collections` có chuyến khớp và chuyến lệch tiền để demo bảng đối soát; sự cố `OPEN` để demo Dashboard).
 - **Kiểm thử tổng thể Sprint 2 & Đóng gói Deploy:**
   - `BookingConcurrencyTests`, `DriverOperationIntegrationTests`, `DashboardAndRevenueIntegrationTests`.
