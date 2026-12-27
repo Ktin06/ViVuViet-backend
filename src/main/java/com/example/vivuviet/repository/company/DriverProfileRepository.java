@@ -31,6 +31,7 @@ public interface DriverProfileRepository extends JpaRepository<DriverProfile, UU
             join fetch cm.user u
             join fetch cm.company c
             where u.id = :userId
+              and dp.status = 'ACTIVE'
               and cm.status = 'ACTIVE'
               and c.status = 'ACTIVE'
             """)
